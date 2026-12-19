@@ -1,3 +1,4 @@
+
 import streamlit as st
 from dotenv import load_dotenv
 
@@ -204,17 +205,42 @@ st.markdown(
             padding: 1rem 1.15rem;
             margin-bottom: 0.75rem;
         }}
+
+        .disclaimer-box {{
+            background: #FFF3CD;
+            border: 1px solid #F0D67B;
+            border-left: 6px solid #D4A017;
+            border-radius: 8px;
+            padding: 0.9rem 1rem;
+            margin-bottom: 1rem;
+            color: #1F2A44;
+            font-size: 0.95rem;
+            line-height: 1.55;
+        }}
     </style>
     """,
     unsafe_allow_html=True,
 )
 
 
+def is_screening_complete(protocol: dict) -> bool:
+    questions = protocol.get("screening_questions", [])
+    responses = st.session_state.get("screening_responses", {})
+
+    return all(
+        q.get("id") in responses
+        and responses[q.get("id")] in {"yes", "no"}
+        for q in questions
+    )
+
+
 def can_access_page(target_page: str) -> bool:
     triage = st.session_state.get("initial_triage")
     emergency = st.session_state.get("selected_emergency")
     protocol = get_protocol(emergency) if emergency else None
+
     has_instructions = bool(protocol and protocol.get("instructions"))
+    screening_complete = bool(protocol and is_screening_complete(protocol))
 
     if target_page in {"home", "triage"}:
         return True
@@ -223,10 +249,32 @@ def can_access_page(target_page: str) -> bool:
     if target_page == "screening":
         return triage == "no" and emergency is not None
     if target_page == "guidance":
-        return triage == "no" and emergency is not None and has_instructions
+        return (
+            triage == "no"
+            and emergency is not None
+            and screening_complete
+            and has_instructions
+        )
     if target_page == "summary":
         return triage == "yes" or emergency is not None
     return False
+
+
+def get_safe_fallback_page() -> str:
+    triage = st.session_state.get("initial_triage")
+    if triage is None:
+        return "triage"
+    if triage == "yes":
+        return "triage"
+    emergency = st.session_state.get("selected_emergency")
+    if not emergency:
+        return "categories"
+    protocol = get_protocol(emergency)
+    if not protocol or not is_screening_complete(protocol):
+        return "screening"
+    if not protocol.get("instructions"):
+        return "screening"
+    return "guidance"
 
 
 def render_emergency_banner() -> None:
@@ -333,7 +381,17 @@ def render_screening_section(protocol: dict) -> None:
         st.success("No red flags detected in current responses. Negative screening does not guarantee safety.")
 
     if protocol.get("instructions"):
-        if st.button("Continue to Step-by-Step Guidance →", key="screening_to_guidance", type="primary"):
+        screening_complete = is_screening_complete(protocol)
+
+        if not screening_complete:
+            st.info("Please answer all screening questions before continuing.")
+
+        if st.button(
+            "Continue to Step-by-Step Guidance →",
+            key="screening_to_guidance",
+            type="primary",
+            disabled=not screening_complete,
+        ):
             update_session_state("current_step", 0)
             update_session_state("page", "guidance")
             st.rerun()
@@ -418,6 +476,12 @@ def render_guidance_section(protocol: dict) -> None:
         )
 
 
+page = st.session_state["page"]
+if not can_access_page(page):
+    st.warning("Complete the required triage and screening steps in order before opening this screen.")
+    page = get_safe_fallback_page()
+    update_session_state("page", page)
+
 with st.sidebar:
     st.markdown("### 🩺 First-Aid AI")
     st.caption("Protocol-First • Safety-Second")
@@ -454,12 +518,6 @@ with st.sidebar:
         st.rerun()
 
 render_emergency_banner()
-page = st.session_state["page"]
-
-if not can_access_page(page):
-    st.warning("Complete the required triage and screening steps in order before opening this screen.")
-    page = "triage" if st.session_state.get("initial_triage") is None else "categories"
-    update_session_state("page", page)
 
 if page == "home":
     st.markdown(
@@ -476,7 +534,10 @@ if page == "home":
         """,
         unsafe_allow_html=True,
     )
-    st.warning(get_text("disclaimer", lang))
+    st.markdown(
+        f'<div class="disclaimer-box">{get_text("disclaimer", lang)}</div>',
+        unsafe_allow_html=True,
+    )
     if st.button(f"▶️ {get_text('start_button', lang)}", type="primary"):
         update_session_state("page", "triage")
         st.rerun()
@@ -493,13 +554,24 @@ elif page == "triage":
             result = evaluate_initial_triage("yes")
             update_session_state("initial_triage", "yes")
             update_session_state("selected_emergency", None)
+            update_session_state("screening_responses", {})
             update_session_state("red_flags", [result])
+            update_session_state("current_step", 0)
+            update_session_state("completed_steps", [])
+            update_session_state("ai_explanations", {})
+            update_session_state("ai_error", None)
             st.rerun()
     with c2:
         if st.button(f"➡️ {get_text('no', lang)}", use_container_width=True):
             evaluate_initial_triage("no")
             update_session_state("initial_triage", "no")
+            update_session_state("selected_emergency", None)
+            update_session_state("screening_responses", {})
             update_session_state("red_flags", [])
+            update_session_state("current_step", 0)
+            update_session_state("completed_steps", [])
+            update_session_state("ai_explanations", {})
+            update_session_state("ai_error", None)
             update_session_state("page", "categories")
             st.rerun()
 
