@@ -229,11 +229,17 @@ st.markdown(
 def is_screening_complete(protocol: dict) -> bool:
     responses = st.session_state.get("screening_responses", {})
     evaluation = evaluate_screening(protocol, responses)
-    return evaluation["screening_complete"]
+    return evaluation["is_valid"] and evaluation["screening_complete"]
 
 
 def can_access_page(target_page: str) -> bool:
     triage = st.session_state.get("initial_triage")
+    triage_eval = evaluate_initial_triage(triage) if triage is not None else None
+    triage_allows_categories = bool(
+        triage_eval and triage_eval["safe_to_proceed_to_categories"]
+    )
+    triage_is_critical = bool(triage_eval and triage_eval["critical_alert"])
+
     emergency = st.session_state.get("selected_emergency")
     protocol = get_protocol(emergency) if emergency else None
 
@@ -243,18 +249,18 @@ def can_access_page(target_page: str) -> bool:
     if target_page in {"home", "triage"}:
         return True
     if target_page == "categories":
-        return triage == "no"
+        return triage_allows_categories
     if target_page == "screening":
-        return triage == "no" and emergency is not None
+        return triage_allows_categories and emergency is not None
     if target_page == "guidance":
         return (
-            triage == "no"
+            triage_allows_categories
             and emergency is not None
             and screening_complete
             and has_instructions
         )
     if target_page == "summary":
-        return triage == "yes" or emergency is not None
+        return triage_is_critical or emergency is not None
     return False
 
 
@@ -262,7 +268,8 @@ def get_safe_fallback_page() -> str:
     triage = st.session_state.get("initial_triage")
     if triage is None:
         return "triage"
-    if triage == "yes":
+    triage_eval = evaluate_initial_triage(triage)
+    if not triage_eval["safe_to_proceed_to_categories"]:
         return "triage"
     emergency = st.session_state.get("selected_emergency")
     if not emergency:
@@ -319,8 +326,16 @@ def render_emergency_banner() -> None:
 def render_triage_escalation_pathway() -> None:
     contacts = get_available_contacts()
     primary = contacts[0] if contacts else {"name": "Rescue 1122", "number": "1122"}
-    triage_eval = evaluate_initial_triage("yes")
-    escalation_msg = get_protocol_text(triage_eval["escalation"]["message"], lang)
+
+    # Use stored Layer 3 triage result from session state rather than recomputing.
+    stored_flags = st.session_state.get("red_flags", [])
+    stored_triage = (
+        stored_flags[0]
+        if stored_flags and isinstance(stored_flags[0], dict) and stored_flags[0].get("escalation")
+        else evaluate_initial_triage(st.session_state.get("initial_triage"))
+    )
+    escalation = stored_triage.get("escalation") or {}
+    escalation_msg = get_protocol_text(escalation.get("message"), lang)
 
     st.error(f"**{get_text('critical_alert_title', lang)}** — {get_text('critical_alert_body', lang)}")
     st.markdown(
@@ -353,6 +368,8 @@ def render_screening_section(protocol: dict) -> None:
     responses = dict(st.session_state["screening_responses"])
 
     for q in protocol.get("screening_questions", []):
+        if not isinstance(q, dict) or not q.get("id"):
+            continue
         qid = q["id"]
         st.markdown(
             f'<div class="royal-card"><strong>{get_protocol_text(q.get("question"), lang)}</strong></div>',
@@ -370,12 +387,24 @@ def render_screening_section(protocol: dict) -> None:
                 update_session_state("screening_responses", responses)
                 st.rerun()
         if qid in responses:
-            st.caption(f"Recorded: {responses[qid].upper()}")
+            st.caption(f"Recorded: {str(responses[qid]).upper()}")
 
     # Layer 3 Safety Engine evaluation (deterministic, AI-independent).
     screening_result = evaluate_screening(protocol, responses)
     flags = screening_result["red_flags"]
     update_session_state("red_flags", flags)
+
+    if screening_result["status"] in {"invalid_protocol", "invalid_responses"}:
+        escalation_msg = get_protocol_text(
+            (screening_result.get("escalation") or {}).get("message"),
+            lang,
+        )
+        st.error(f"🚨 {escalation_msg or screening_result['note']}")
+        st.warning(screening_result["note"])
+        if st.button("Proceed to Incident Summary →", key="screening_invalid_to_summary"):
+            update_session_state("page", "summary")
+            st.rerun()
+        return
 
     if screening_result["critical_alert"]:
         escalation_msg = get_protocol_text(screening_result["escalation"]["message"], lang)
@@ -388,7 +417,7 @@ def render_screening_section(protocol: dict) -> None:
         st.success("No predefined red flags detected in current responses. Negative screening does not guarantee safety.")
 
     if protocol.get("instructions"):
-        screening_complete = screening_result["screening_complete"]
+        screening_complete = screening_result["is_valid"] and screening_result["screening_complete"]
 
         if st.button(
             "Continue to Step-by-Step Guidance →",
@@ -462,12 +491,13 @@ def render_guidance_section(protocol: dict) -> None:
             result = explain_instruction(original_text, lang)
             explanations = dict(st.session_state["ai_explanations"])
             if result["ok"]:
-                # Layer 3 Safety Enforcement: ensure AI cannot override approved safety rules.
+                # Layer 3 Safety Enforcement: validate against approved instruction & warning.
                 safety_check = enforce_ai_safety(
                     result["explanation"],
                     original_text,
                     active_red_flags=active_flags,
                     language=lang,
+                    safety_warning=warning_text,
                 )
                 if safety_check["is_safe"]:
                     explanations[str(step_num)] = safety_check["explanation"]
@@ -601,8 +631,13 @@ elif page == "triage":
                 update_session_state("page", "categories")
             st.rerun()
 
-    if st.session_state.get("initial_triage") == "yes":
-        render_triage_escalation_pathway()
+    current_triage = st.session_state.get("initial_triage")
+    if current_triage is not None:
+        current_triage_eval = evaluate_initial_triage(current_triage)
+        if current_triage_eval["critical_alert"]:
+            render_triage_escalation_pathway()
+        elif not current_triage_eval["is_valid"]:
+            st.warning(current_triage_eval["note"])
 
 elif page == "categories":
     st.subheader(get_text("select_emergency_title", lang))
