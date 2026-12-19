@@ -1,0 +1,42 @@
+{
+  "protocol_id": "burns_scalds",
+  "status": "PLACEHOLDER_PENDING_CLINICAL_REVIEW",
+  "emergency_name": { "en": "Burns & Scalds", "ur": "جلنے اور جھلسنے کے زخم" },
+  "description": {
+    "en": "Placeholder protocol structure. Replace with medically reviewed Burns & Scalds steps before public release.",
+    "ur": "عارضی پروٹوکول ڈھانچہ۔ حتمی اجرا سے قبل طبی طور پر منظور شدہ ہدایات شامل کریں۔"
+  },
+  "screening_questions": [
+    {
+      "id": "bs_q1",
+      "question": {
+        "en": "Was the burn caused by electricity, chemicals, or smoke inhalation?",
+        "ur": "کیا یہ جلن بجلی، کیمیکل یا دھوئیں کی وجہ سے ہوئی ہے؟"
+      },
+      "red_flag_on_yes": true
+    }
+  ],
+  "red_flags": [
+    {
+      "id": "bs_rf1",
+      "alert": {
+        "en": "High-risk burn/inhalation hazard detected. Escalate immediately.",
+        "ur": "خطرناک جلن یا دھوئیں کا خدشہ۔ فوری ایمرجنسی رابطہ کریں۔"
+      }
+    }
+  ],
+  "instructions": [
+    {
+      "step": 1,
+      "text": {
+        "en": "[PLACEHOLDER] Remove the person from the heat source safely and cool with cool running water.",
+        "ur": "[عارضی] متاثرہ شخص کو محفوظ مقام پر لے جائیں اور ٹھنڈے بہتے پانی سے ٹھنڈا کریں۔"
+      },
+      "warning": {
+        "en": "Do not apply ice, butter, or toothpaste.",
+        "ur": "برف، مکھن یا ٹوتھ پیسٹ ہرگز نہ لگائیں۔"
+      }
+    }
+  ],
+  "sources": []
+}

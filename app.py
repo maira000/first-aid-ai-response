@@ -1,0 +1,491 @@
+import streamlit as st
+from dotenv import load_dotenv
+
+from modules.ai_explainer import explain_instruction
+from modules.emergency_contacts import get_available_contacts
+from modules.incident_summary import generate_incident_summary
+from modules.language_manager import get_protocol_text, get_text
+from modules.protocol_manager import get_protocol
+from modules.safety_engine import detect_red_flags, evaluate_initial_triage
+from modules.session_manager import initialize_session, reset_session, update_session_state
+
+load_dotenv()
+
+st.set_page_config(
+    page_title="First-Aid AI Response",
+    page_icon="🩺",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+initialize_session()
+lang = st.session_state["language"]
+is_rtl = lang == "ur"
+
+st.markdown(
+    f"""
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap');
+
+        @keyframes fadeSlideUp {{
+            from {{ opacity: 0; transform: translateY(10px); }}
+            to {{ opacity: 1; transform: translateY(0); }}
+        }}
+        @keyframes pulseGlow {{
+            0%, 100% {{ box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }}
+            50% {{ box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }}
+        }}
+        @keyframes ecgDash {{
+            0% {{ stroke-dashoffset: 240; }}
+            100% {{ stroke-dashoffset: 0; }}
+        }}
+
+        html, body, [class*="css"] {{
+            font-family: {"'Noto Nastaliq Urdu', 'Plus Jakarta Sans', sans-serif" if is_rtl else "'Plus Jakarta Sans', sans-serif"};
+        }}
+
+        .stApp {{
+            background: radial-gradient(circle at top right, #E6FFFA 0%, #F8FAFC 42%, #EEF2FF 100%);
+        }}
+
+        [data-testid="stSidebar"] {{
+            background: linear-gradient(180deg, #07152B 0%, #0B1F3A 60%, #0F3B4C 100%);
+            border-right: 1px solid rgba(197, 155, 39, 0.35);
+        }}
+        [data-testid="stSidebar"] * {{
+            color: #F1F5F9 !important;
+        }}
+        [data-testid="stSidebar"] .stButton > button {{
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 10px;
+            transition: all 0.2s ease;
+        }}
+        [data-testid="stSidebar"] .stButton > button:hover {{
+            background: rgba(15, 118, 110, 0.45);
+            border-color: #FDE68A;
+            transform: translateX(2px);
+        }}
+
+        .main .block-container {{
+            direction: {"rtl" if is_rtl else "ltr"};
+            text-align: {"right" if is_rtl else "left"};
+            animation: fadeSlideUp 0.32s ease-out;
+            padding-top: 1.2rem;
+        }}
+
+        .emergency-shell {{
+            background: linear-gradient(135deg, #7F1D1D 0%, #B91C1C 55%, #991B1B 100%);
+            border: 1px solid rgba(254, 240, 138, 0.45);
+            border-radius: 18px;
+            padding: 1.1rem 1.25rem;
+            color: #FFFFFF;
+            box-shadow: 0 12px 28px rgba(127, 29, 29, 0.24);
+            margin-bottom: 1.25rem;
+            animation: pulseGlow 2.8s infinite;
+        }}
+        .emergency-top {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 0.85rem;
+        }}
+        .live-dot {{
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #FEF08A;
+            display: inline-block;
+            margin-inline-end: 6px;
+        }}
+        .contact-card {{
+            background: #FFFFFF;
+            color: #0F172A;
+            border-radius: 14px;
+            padding: 0.85rem 1rem;
+            border-bottom: 4px solid #C59B27;
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+            transition: transform 0.2s ease;
+            height: 100%;
+        }}
+        .contact-card:hover {{
+            transform: translateY(-2px);
+        }}
+        .contact-name {{
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #0B1F3A;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }}
+        .contact-number {{
+            font-size: 1.55rem;
+            font-weight: 800;
+            color: #B91C1C;
+            line-height: 1.2;
+            margin: 0.2rem 0;
+        }}
+        .contact-meta {{
+            font-size: 0.78rem;
+            color: #475569;
+            line-height: 1.35;
+        }}
+
+        .royal-hero {{
+            background: linear-gradient(135deg, #07152B 0%, #0B1F3A 52%, #0F766E 100%);
+            color: #FFFFFF;
+            padding: 2rem 2.2rem;
+            border-radius: 22px;
+            border: 1px solid rgba(253, 230, 138, 0.45);
+            box-shadow: 0 18px 40px rgba(7, 21, 43, 0.24);
+            margin-bottom: 1.25rem;
+            position: relative;
+            overflow: hidden;
+        }}
+        .royal-badge {{
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: rgba(197, 155, 39, 0.22);
+            color: #FEF08A;
+            border: 1px solid rgba(254, 240, 138, 0.5);
+            padding: 0.28rem 0.85rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            margin-bottom: 0.7rem;
+        }}
+        .ecg-line {{
+            stroke-dasharray: 240;
+            animation: ecgDash 3.2s linear infinite;
+        }}
+
+        .royal-card {{
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid #CBD5E1;
+            border-top: 4px solid #0F766E;
+            border-radius: 18px;
+            padding: 1.35rem;
+            box-shadow: 0 10px 24px rgba(11, 31, 58, 0.07);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            margin-bottom: 0.9rem;
+            color: #0F172A;
+        }}
+        .royal-card:hover {{
+            transform: translateY(-3px);
+            box-shadow: 0 16px 32px rgba(11, 31, 58, 0.13);
+        }}
+
+        .ai-box {{
+            background: linear-gradient(135deg, #F0FDFA 0%, #CCFBF1 100%);
+            border: 1px solid #14B8A6;
+            border-left: 6px solid #0B1F3A;
+            border-radius: 14px;
+            padding: 1.1rem 1.25rem;
+            color: #0F172A;
+            margin-top: 0.85rem;
+        }}
+
+        .summary-tile {{
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-left: 5px solid #0B1F3A;
+            border-radius: 14px;
+            padding: 1rem 1.15rem;
+            margin-bottom: 0.75rem;
+        }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+def render_emergency_banner() -> None:
+    contacts = get_available_contacts()
+    st.markdown(
+        f"""
+        <div class="emergency-shell">
+            <div class="emergency-top">
+                <div style="font-weight:800;font-size:0.98rem;">
+                    <span class="live-dot"></span>{get_text("banner_title", lang)}
+                </div>
+                <div style="font-size:0.8rem;color:#FEF08A;">
+                    {get_text("banner_note", lang)}
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    if not contacts:
+        st.error("Emergency contact configuration unavailable. Do not assume numbers.")
+        return
+
+    cols = st.columns(min(len(contacts), 3))
+    for idx, service in enumerate(contacts[:3]):
+        with cols[idx]:
+            name = service["name"]
+            num = service["number"]
+            region = service.get("region", "")
+            note = service.get("availability_note", "")
+            st.markdown(
+                f"""
+                <div class="contact-card">
+                    <div class="contact-name">🚑 {name}</div>
+                    <div class="contact-number">{num}</div>
+                    <div class="contact-meta"><strong>Region:</strong> {region}</div>
+                    <div class="contact-meta">{note}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+
+with st.sidebar:
+    st.markdown("### 🩺 First-Aid AI")
+    st.caption("Protocol-First • Safety-Second")
+    choice = st.radio(
+        "Language / زبان",
+        options=["en", "ur"],
+        format_func=lambda x: "English (EN)" if x == "en" else "اردو (UR)",
+        index=0 if lang == "en" else 1,
+        horizontal=True,
+    )
+    if choice != lang:
+        update_session_state("language", choice)
+        st.rerun()
+
+    st.divider()
+    nav_items = [
+        ("home", "🏠 Homepage"),
+        ("triage", "⚡ Initial Triage"),
+        ("categories", "🗂️ Categories"),
+        ("screening", "📋 Screening"),
+        ("guidance", "📖 Guidance"),
+        ("summary", "📄 Summary"),
+    ]
+    for page_key, label in nav_items:
+        if st.button(label, use_container_width=True, key=f"nav_{page_key}"):
+            update_session_state("page", page_key)
+            st.rerun()
+
+    st.divider()
+    if st.button(f"🔄 {get_text('reset_session', lang)}", use_container_width=True):
+        reset_session(preserve_language=True)
+        st.rerun()
+
+render_emergency_banner()
+page = st.session_state["page"]
+
+if page == "home":
+    st.markdown(
+        f"""
+        <div class="royal-hero">
+            <div class="royal-badge">PAK ANGELS COHORT 12 • ROYAL SAFETY ARCHITECTURE</div>
+            <h1 style="margin:0;color:#FFFFFF;font-size:2.15rem;">{get_text("app_title", lang)}</h1>
+            <p style="margin:0.55rem 0 1rem;font-size:1.05rem;color:#E2E8F0;">{get_text("app_subtitle", lang)}</p>
+            <svg width="240" height="36" viewBox="0 0 240 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path class="ecg-line" d="M0 20 H55 L70 20 L80 6 L94 32 L108 12 L120 20 H175 L188 10 L200 26 L214 20 H240"
+                      stroke="#5EEAD4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.warning(get_text("disclaimer", lang))
+    if st.button(f"▶️ {get_text('start_button', lang)}", type="primary"):
+        update_session_state("page", "triage")
+        st.rerun()
+
+elif page == "triage":
+    st.subheader(get_text("triage_title", lang))
+    st.markdown(f'<div class="royal-card"><h3 style="margin:0;color:#0B1F3A;">{get_text("triage_question", lang)}</h3></div>', unsafe_allow_html=True)
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button(f"🚨 {get_text('yes', lang)}", use_container_width=True, type="primary"):
+            result = evaluate_initial_triage("yes")
+            update_session_state("initial_triage", "yes")
+            update_session_state("red_flags", [result])
+            st.rerun()
+    with c2:
+        if st.button(f"➡️ {get_text('no', lang)}", use_container_width=True):
+            evaluate_initial_triage("no")
+            update_session_state("initial_triage", "no")
+            update_session_state("page", "categories")
+            st.rerun()
+
+    if st.session_state.get("initial_triage") == "yes":
+        st.error(f"**{get_text('critical_alert_title', lang)}** — {get_text('critical_alert_body', lang)}")
+        if st.button("View Incident Summary", key="triage_to_summary"):
+            update_session_state("page", "summary")
+            st.rerun()
+
+elif page == "categories":
+    st.subheader(get_text("select_emergency_title", lang))
+    st.caption("Placeholders shown until verified clinical protocols are finalized by your team.")
+    categories = [
+        ("severe_bleeding", "🩸 Severe Bleeding", "Direct pressure, red-flag checks & escalation."),
+        ("burns_scalds", "🔥 Burns & Scalds", "Thermal/chemical screening & cooling guidance."),
+        ("choking", "🫁 Choking", "Airway obstruction screening & escalation."),
+    ]
+    cols = st.columns(3)
+    for idx, (pid, title, desc) in enumerate(categories):
+        with cols[idx]:
+            st.markdown(
+                f"""
+                <div class="royal-card">
+                    <h4 style="margin:0 0 0.45rem;color:#0B1F3A;">{title}</h4>
+                    <p style="margin:0;color:#334155;font-size:0.93rem;">{desc}</p>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            if st.button(f"Select {title.split(' ', 1)[1]}", key=f"cat_{pid}", use_container_width=True):
+                update_session_state("selected_emergency", pid)
+                update_session_state("screening_responses", {})
+                update_session_state("current_step", 0)
+                update_session_state("completed_steps", [])
+                update_session_state("ai_explanations", {})
+                update_session_state("page", "screening")
+                st.rerun()
+
+elif page == "screening":
+    pid = st.session_state.get("selected_emergency")
+    if not pid:
+        st.info("Please select an emergency category first.")
+        if st.button("Go to Categories"):
+            update_session_state("page", "categories")
+            st.rerun()
+    else:
+        protocol = get_protocol(pid)
+        if not protocol:
+            st.error("Protocol file missing or invalid.")
+        else:
+            st.subheader(f"{get_text('screening_title', lang)} — {get_protocol_text(protocol.get('emergency_name'), lang)}")
+            responses = st.session_state["screening_responses"]
+            for q in protocol.get("screening_questions", []):
+                qid = q["id"]
+                st.markdown(f'<div class="royal-card"><strong>{get_protocol_text(q.get("question"), lang)}</strong></div>', unsafe_allow_html=True)
+                col_y, col_n = st.columns(2)
+                with col_y:
+                    if st.button(get_text("yes", lang), key=f"y_{qid}", use_container_width=True):
+                        responses[qid] = "yes"
+                        update_session_state("screening_responses", responses)
+                        st.rerun()
+                with col_n:
+                    if st.button(get_text("no", lang), key=f"n_{qid}", use_container_width=True):
+                        responses[qid] = "no"
+                        update_session_state("screening_responses", responses)
+                        st.rerun()
+                if qid in responses:
+                    st.caption(f"Recorded: {responses[qid].upper()}")
+
+            flags = detect_red_flags(protocol, responses)
+            update_session_state("red_flags", flags)
+            if flags:
+                for rf in flags:
+                    st.error(f"⚠️ RED FLAG: {get_protocol_text(rf.get('alert'), lang)}")
+
+            if st.button("Continue to Step-by-Step Guidance →", type="primary"):
+                update_session_state("page", "guidance")
+                st.rerun()
+
+elif page == "guidance":
+    pid = st.session_state.get("selected_emergency")
+    protocol = get_protocol(pid) if pid else None
+    if not protocol:
+        st.info("Select an emergency category to view guidance.")
+    else:
+        steps = protocol.get("instructions", [])
+        idx = st.session_state["current_step"]
+        idx = max(0, min(idx, len(steps) - 1)) if steps else 0
+        step_obj = steps[idx]
+
+        st.subheader(f"{get_text('guidance_title', lang)} — {get_protocol_text(protocol.get('emergency_name'), lang)}")
+        st.caption(f"Protocol Status: {protocol.get('status', 'UNVERIFIED')} | Step {idx + 1} of {len(steps)}")
+
+        original_text = get_protocol_text(step_obj.get("text"), lang)
+        warning_text = get_protocol_text(step_obj.get("warning"), lang)
+
+        st.markdown(
+            f'<div class="royal-card"><h4 style="margin:0 0 0.4rem;color:#0B1F3A;">Approved Instruction</h4><p style="margin:0;font-size:1.03rem;">{original_text}</p></div>',
+            unsafe_allow_html=True,
+        )
+        if warning_text:
+            st.warning(f"Safety Warning: {warning_text}")
+
+        confirmed = st.checkbox(
+            get_text("confirm_step", lang),
+            value=(step_obj["step"] in st.session_state["completed_steps"]),
+            key=f"chk_{step_obj['step']}",
+        )
+        completed = set(st.session_state["completed_steps"])
+        if confirmed:
+            completed.add(step_obj["step"])
+        else:
+            completed.discard(step_obj["step"])
+        update_session_state("completed_steps", sorted(completed))
+
+        c_prev, c_ai, c_next = st.columns(3)
+        with c_prev:
+            if st.button(f"⬅️ {get_text('previous', lang)}", disabled=(idx == 0), use_container_width=True):
+                update_session_state("current_step", idx - 1)
+                st.rerun()
+        with c_ai:
+            if st.button(f"✨ {get_text('explain_simply', lang)}", use_container_width=True):
+                result = explain_instruction(original_text, lang)
+                explanations = st.session_state["ai_explanations"]
+                if result["ok"]:
+                    explanations[str(step_obj["step"])] = result["explanation"]
+                    update_session_state("ai_explanations", explanations)
+                    update_session_state("ai_error", None)
+                else:
+                    update_session_state("ai_error", result["error"])
+                st.rerun()
+        with c_next:
+            if idx < len(steps) - 1:
+                if st.button(f"{get_text('next', lang)} ➡️", type="primary", use_container_width=True):
+                    update_session_state("current_step", idx + 1)
+                    st.rerun()
+            else:
+                if st.button("View Incident Summary →", type="primary", use_container_width=True):
+                    update_session_state("page", "summary")
+                    st.rerun()
+
+        if st.session_state.get("ai_error"):
+            st.info(st.session_state["ai_error"])
+
+        ai_text = st.session_state["ai_explanations"].get(str(step_obj["step"]))
+        if ai_text:
+            st.markdown(
+                f'<div class="ai-box"><strong>AI-Assisted Explanation (Original instruction remains primary above):</strong><br>{ai_text}</div>',
+                unsafe_allow_html=True,
+            )
+
+elif page == "summary":
+    st.subheader(get_text("summary_title", lang))
+    pid = st.session_state.get("selected_emergency")
+    protocol = get_protocol(pid) if pid else None
+    summary = generate_incident_summary(st.session_state, protocol)
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Emergency Category", str(summary["emergency_category"] or "N/A"))
+    c2.metric("Red Flags Detected", summary["red_flags_detected"])
+    c3.metric("Confirmed Steps", len(summary["completed_steps_confirmed"]))
+
+    st.markdown(
+        f"""
+        <div class="summary-tile">
+            <strong>Timestamp (UTC):</strong> {summary["generated_at_utc"]}<br>
+            <strong>Initial Triage:</strong> {summary["initial_triage"] or "Not answered"}<br>
+            <strong>Protocol Status:</strong> {summary["protocol_status"]}<br>
+            <strong>Completed Steps:</strong> {summary["completed_steps_confirmed"]}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    with st.expander("Raw JSON Payload"):
+        st.json(summary)

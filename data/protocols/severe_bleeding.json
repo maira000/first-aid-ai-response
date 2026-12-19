@@ -1,0 +1,42 @@
+{
+  "protocol_id": "severe_bleeding",
+  "status": "PLACEHOLDER_PENDING_CLINICAL_REVIEW",
+  "emergency_name": { "en": "Severe Bleeding", "ur": "شدید خون بہنا" },
+  "description": {
+    "en": "Placeholder protocol structure. Replace with medically reviewed Severe Bleeding steps before public release.",
+    "ur": "عارضی پروٹوکول ڈھانچہ۔ حتمی اجرا سے قبل طبی طور پر منظور شدہ ہدایات شامل کریں۔"
+  },
+  "screening_questions": [
+    {
+      "id": "sb_q1",
+      "question": {
+        "en": "Is blood spurting or soaking through bandages rapidly?",
+        "ur": "کیا خون تیزی سے پٹیوں سے باہر آ رہا ہے؟"
+      },
+      "red_flag_on_yes": true
+    }
+  ],
+  "red_flags": [
+    {
+      "id": "sb_rf1",
+      "alert": {
+        "en": "Uncontrolled severe bleeding detected. Seek immediate emergency care.",
+        "ur": "شدید خون بہنے کا خطرہ۔ فوری طبی امداد طلب کریں۔"
+      }
+    }
+  ],
+  "instructions": [
+    {
+      "step": 1,
+      "text": {
+        "en": "[PLACEHOLDER] Apply firm, direct pressure over the wound using clean cloth or gauze.",
+        "ur": "[عارضی] صاف کپڑے یا گوز سے زخم پر مضبوط براہِ راست دباؤ ڈالیں۔"
+      },
+      "warning": {
+        "en": "Do not remove embedded objects.",
+        "ur": "زخم میں دھنسی ہوئی چیز نہ نکالیں۔"
+      }
+    }
+  ],
+  "sources": []
+}
