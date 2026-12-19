@@ -1,0 +1,39 @@
+{
+  "country": "Pakistan",
+  "primary_contact": "1122",
+  "services": [
+    {
+      "id": "rescue_1122",
+      "name": "Rescue 1122",
+      "number": "1122",
+      "priority": 1,
+      "region": "Punjab, Sindh (SEHS), AJ&K & participating districts",
+      "enabled": true,
+      "availability_note": "Verify local district coverage before deployment",
+      "source_url": "",
+      "last_verified": "2026-12-19"
+    },
+    {
+      "id": "edhi",
+      "name": "Edhi Ambulance",
+      "number": "115",
+      "priority": 2,
+      "region": "Major cities and regions across Pakistan",
+      "enabled": true,
+      "availability_note": "Availability varies by city/district",
+      "source_url": "",
+      "last_verified": "2026-12-19"
+    },
+    {
+      "id": "chhipa",
+      "name": "Chhipa Ambulance",
+      "number": "1020",
+      "priority": 3,
+      "region": "Karachi and selected Sindh regions",
+      "enabled": true,
+      "availability_note": "Not nationwide; verify regional coverage",
+      "source_url": "",
+      "last_verified": "2026-12-19"
+    }
+  ]
+}

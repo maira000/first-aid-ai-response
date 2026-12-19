@@ -1,0 +1,42 @@
+{
+  "protocol_id": "choking",
+  "status": "PLACEHOLDER_PENDING_CLINICAL_REVIEW",
+  "emergency_name": { "en": "Choking", "ur": "دم گھٹنا / گلے میں کچھ پھنسنا" },
+  "description": {
+    "en": "Placeholder protocol structure. Replace with medically reviewed Choking steps before public release.",
+    "ur": "عارضی پروٹوکول ڈھانچہ۔ حتمی اجرا سے قبل طبی طور پر منظور شدہ ہدایات شامل کریں۔"
+  },
+  "screening_questions": [
+    {
+      "id": "ch_q1",
+      "question": {
+        "en": "Is the person unable to speak, cough effectively, or breathe?",
+        "ur": "کیا متاثرہ شخص بولنے، کھانسنے یا سانس لینے سے قاصر ہے؟"
+      },
+      "red_flag_on_yes": true
+    }
+  ],
+  "red_flags": [
+    {
+      "id": "ch_rf1",
+      "alert": {
+        "en": "Complete airway obstruction suspected. Escalate immediately.",
+        "ur": "سانس کی نالی مکمل بند ہونے کا خدشہ۔ فوری مدد طلب کریں۔"
+      }
+    }
+  ],
+  "instructions": [
+    {
+      "step": 1,
+      "text": {
+        "en": "[PLACEHOLDER] Encourage coughing if mild; follow verified back blows/abdominal thrusts guidance.",
+        "ur": "[عارضی] اگر ہلکی صورت ہے تو کھانسنے کی ترغیب دیں؛ منظور شدہ طریقہ اپنائیں۔"
+      },
+      "warning": {
+        "en": "Use age-appropriate care for infants.",
+        "ur": "بچوں کے لیے عمر کے مطابق محفوظ طریقہ اختیار کریں۔"
+      }
+    }
+  ],
+  "sources": []
+}

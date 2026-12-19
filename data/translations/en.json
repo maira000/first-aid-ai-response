@@ -1,0 +1,23 @@
+{
+  "app_title": "First-Aid AI Response",
+  "app_subtitle": "Safety-First, Protocol-Driven Emergency Guidance System",
+  "banner_title": "EMERGENCY SERVICES — TAP TO CALL IMMEDIATELY",
+  "banner_note": "Regional coverage varies by province & district. Does not auto-dial.",
+  "disclaimer": "First-Aid AI Response provides general first-aid guidance based on predefined protocols. It does not replace professional medical advice, diagnosis or treatment. In a life-threatening emergency, contact emergency services immediately.",
+  "start_button": "Start Emergency Assistance",
+  "triage_title": "Initial Emergency Triage",
+  "triage_question": "Is the person unresponsive or not breathing normally?",
+  "yes": "Yes",
+  "no": "No",
+  "critical_alert_title": "CRITICAL EMERGENCY ALERT",
+  "critical_alert_body": "Call emergency services immediately. Do not wait for further screening. Follow verified resuscitation/escalation steps from your team's medical reviewer.",
+  "select_emergency_title": "Select Emergency Category",
+  "screening_title": "Scenario-Specific Screening",
+  "guidance_title": "Step-by-Step First-Aid Guidance",
+  "explain_simply": "Explain Simply (AI)",
+  "previous": "Previous Step",
+  "next": "Next Step",
+  "confirm_step": "I have completed this step",
+  "summary_title": "Incident Summary",
+  "reset_session": "Reset Active Session"
+}
