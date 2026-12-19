@@ -271,29 +271,22 @@ def render_emergency_banner() -> None:
 
 
 def render_triage_escalation_pathway() -> None:
-    st.error(f"**{get_text('critical_alert_title', lang)}** — {get_text('critical_alert_body', lang)}")
     contacts = get_available_contacts()
-    if contacts:
-        st.markdown("#### Priority Escalation Contacts (Tap on supported mobile devices; does not auto-dial)")
-        cols = st.columns(min(len(contacts), 3))
-        for idx, service in enumerate(contacts[:3]):
-            with cols[idx]:
-                num = service["number"]
-                st.markdown(
-                    f"""
-                    <div class="royal-card">
-                        <div style="font-weight:700;color:#0B1F3A;">{service["name"]}</div>
-                        <div style="font-size:1.3rem;font-weight:800;color:#B91C1C;">
-                            <a href="tel:{num}" style="color:#B91C1C;text-decoration:none;">{num}</a>
-                        </div>
-                        <div style="font-size:0.82rem;color:#475569;">{service.get("availability_note", "")}</div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-    st.info(
-        "Immediate Escalation Pathway: Stay on the line with emergency dispatch, keep the airway clear if safe, "
-        "do not delay for scenario screening, and follow certified CPR/resuscitation instructions from your responder."
+    primary = contacts[0] if contacts else {"name": "Rescue 1122", "number": "1122"}
+
+    st.error(f"**{get_text('critical_alert_title', lang)}** — {get_text('critical_alert_body', lang)}")
+    st.markdown(
+        f"""
+        <div class="royal-card">
+            <h4 style="margin:0 0 0.4rem;color:#991B1B;">Immediate Escalation Pathway</h4>
+            <p style="margin:0;color:#0F172A;">
+                Primary dispatch shown in the top emergency banner (<strong>{primary["name"]} — {primary["number"]}</strong>).
+                Stay on the line, keep the airway clear if safe, do not delay for scenario screening,
+                and follow certified CPR/resuscitation instructions from your responder.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
     c_sum, c_rst = st.columns(2)
     with c_sum:
@@ -301,9 +294,128 @@ def render_triage_escalation_pathway() -> None:
             update_session_state("page", "summary")
             st.rerun()
     with c_rst:
-        if st.button(f"🔄 {get_text('reset_session', lang)}", key="triage_reset", use_container_width=True):
+        if st.button(f"🔄 {get_text('reset_session', lang)}", key="triage_escalation_reset", use_container_width=True):
             reset_session(preserve_language=True)
             st.rerun()
+
+
+def render_screening_section(protocol: dict) -> None:
+    st.subheader(f"{get_text('screening_title', lang)} — {get_protocol_text(protocol.get('emergency_name'), lang)}")
+    responses = dict(st.session_state["screening_responses"])
+
+    for q in protocol.get("screening_questions", []):
+        qid = q["id"]
+        st.markdown(
+            f'<div class="royal-card"><strong>{get_protocol_text(q.get("question"), lang)}</strong></div>',
+            unsafe_allow_html=True,
+        )
+        col_y, col_n = st.columns(2)
+        with col_y:
+            if st.button(get_text("yes", lang), key=f"y_{qid}", use_container_width=True):
+                responses[qid] = "yes"
+                update_session_state("screening_responses", responses)
+                st.rerun()
+        with col_n:
+            if st.button(get_text("no", lang), key=f"n_{qid}", use_container_width=True):
+                responses[qid] = "no"
+                update_session_state("screening_responses", responses)
+                st.rerun()
+        if qid in responses:
+            st.caption(f"Recorded: {responses[qid].upper()}")
+
+    flags = detect_red_flags(protocol, responses)
+    update_session_state("red_flags", flags)
+
+    if flags:
+        for rf in flags:
+            st.error(f"⚠️ RED FLAG: {get_protocol_text(rf.get('alert'), lang)}")
+    else:
+        st.success("No red flags detected in current responses. Negative screening does not guarantee safety.")
+
+    if protocol.get("instructions"):
+        if st.button("Continue to Step-by-Step Guidance →", key="screening_to_guidance", type="primary"):
+            update_session_state("current_step", 0)
+            update_session_state("page", "guidance")
+            st.rerun()
+    else:
+        st.warning("No approved instruction steps are available for this protocol yet. Escalate to emergency services.")
+        if st.button("Proceed to Incident Summary →", key="screening_empty_to_summary"):
+            update_session_state("page", "summary")
+            st.rerun()
+
+
+def render_guidance_section(protocol: dict) -> None:
+    steps = protocol.get("instructions", [])
+    if not steps:
+        st.warning("No approved instruction steps are available for this protocol. Please contact emergency services.")
+        if st.button("View Incident Summary →", key="guidance_empty_summary"):
+            update_session_state("page", "summary")
+            st.rerun()
+        return
+
+    idx = max(0, min(st.session_state["current_step"], len(steps) - 1))
+    step_obj = steps[idx]
+    step_num = step_obj.get("step", idx + 1)
+
+    st.subheader(f"{get_text('guidance_title', lang)} — {get_protocol_text(protocol.get('emergency_name'), lang)}")
+    st.caption(f"Protocol Status: {protocol.get('status', 'UNVERIFIED')} | Step {idx + 1} of {len(steps)}")
+
+    original_text = get_protocol_text(step_obj.get("text"), lang)
+    warning_text = get_protocol_text(step_obj.get("warning"), lang)
+
+    st.markdown(
+        f'<div class="royal-card"><h4 style="margin:0 0 0.4rem;color:#0B1F3A;">Approved Instruction</h4><p style="margin:0;font-size:1.03rem;">{original_text}</p></div>',
+        unsafe_allow_html=True,
+    )
+    if warning_text:
+        st.warning(f"Safety Warning: {warning_text}")
+
+    completed = set(st.session_state["completed_steps"])
+    confirmed = st.checkbox(
+        get_text("confirm_step", lang),
+        value=(step_num in completed),
+        key=f"chk_{step_num}",
+    )
+    if confirmed:
+        completed.add(step_num)
+    else:
+        completed.discard(step_num)
+    update_session_state("completed_steps", sorted(completed))
+
+    c_prev, c_ai, c_next = st.columns(3)
+    with c_prev:
+        if st.button(f"⬅️ {get_text('previous', lang)}", disabled=(idx == 0), use_container_width=True):
+            update_session_state("current_step", idx - 1)
+            st.rerun()
+    with c_ai:
+        if st.button(f"✨ {get_text('explain_simply', lang)}", use_container_width=True):
+            result = explain_instruction(original_text, lang)
+            explanations = dict(st.session_state["ai_explanations"])
+            if result["ok"]:
+                explanations[str(step_num)] = result["explanation"]
+                update_session_state("ai_explanations", explanations)
+                update_session_state("ai_error", None)
+            else:
+                update_session_state("ai_error", result["error"])
+            st.rerun()
+    with c_next:
+        next_label = f"{get_text('next', lang)} ➡️" if idx < len(steps) - 1 else "View Incident Summary →"
+        next_page = "guidance" if idx < len(steps) - 1 else "summary"
+        next_step = idx + 1 if idx < len(steps) - 1 else idx
+        if st.button(next_label, key=f"next_step_{idx}", type="primary", use_container_width=True):
+            update_session_state("current_step", next_step)
+            update_session_state("page", next_page)
+            st.rerun()
+
+    if st.session_state.get("ai_error"):
+        st.info(st.session_state["ai_error"])
+
+    ai_text = st.session_state["ai_explanations"].get(str(step_num))
+    if ai_text:
+        st.markdown(
+            f'<div class="ai-box"><strong>AI-Assisted Explanation (Original instruction remains primary above):</strong><br>{ai_text}</div>',
+            unsafe_allow_html=True,
+        )
 
 
 with st.sidebar:
@@ -344,7 +456,6 @@ with st.sidebar:
 render_emergency_banner()
 page = st.session_state["page"]
 
-# Enforce workflow guards even if session state is manipulated
 if not can_access_page(page):
     st.warning("Complete the required triage and screening steps in order before opening this screen.")
     page = "triage" if st.session_state.get("initial_triage") is None else "categories"
@@ -430,125 +541,18 @@ elif page == "screening":
     if not protocol:
         st.error("Protocol file missing or invalid.")
     else:
-        st.subheader(f"{get_text('screening_title', lang)} — {get_protocol_text(protocol.get('emergency_name'), lang)}")
-        responses = dict(st.session_state["screening_responses"])
-        questions = protocol.get("screening_questions", [])
-        for q in questions:
-            qid = q["id"]
-            st.markdown(
-                f'<div class="royal-card"><strong>{get_protocol_text(q.get("question"), lang)}</strong></div>',
-                unsafe_allow_html=True,
-            )
-            col_y, col_n = st.columns(2)
-            with col_y:
-                if st.button(get_text("yes", lang), key=f"y_{qid}", use_container_width=True):
-                    responses[qid] = "yes"
-                    update_session_state("screening_responses", responses)
-                    st.rerun()
-            with col_n:
-                if st.button(get_text("no", lang), key=f"n_{qid}", use_container_width=True):
-                    responses[qid] = "no"
-                    update_session_state("screening_responses", responses)
-                    st.rerun()
-            if qid in responses:
-                st.caption(f"Recorded: {responses[qid].upper()}")
-
-        flags = detect_red_flags(protocol, responses)
-        update_session_state("red_flags", flags)
-        if flags:
-            for rf in flags:
-                st.error(f"⚠️ RED FLAG: {get_protocol_text(rf.get('alert'), lang)}")
-        else:
-            st.success("No red flags detected in current responses. Negative screening does not guarantee safety.")
-
-        # Always available whether red flags are detected or not
-        has_steps = bool(protocol.get("instructions"))
-        if has_steps:
-            if st.button("Continue to Step-by-Step Guidance →", key="screening_to_guidance", type="primary"):
-                update_session_state("current_step", 0)
-                update_session_state("page", "guidance")
-                st.rerun()
-        else:
-            st.warning("No approved instruction steps are available for this protocol yet. Escalate to emergency services.")
-            if st.button("Proceed to Incident Summary →", key="screening_empty_to_summary"):
-                update_session_state("page", "summary")
-                st.rerun()
+        render_screening_section(protocol)
 
 elif page == "guidance":
     pid = st.session_state.get("selected_emergency")
     protocol = get_protocol(pid) if pid else None
-    steps = protocol.get("instructions", []) if protocol else []
-    if not protocol or not steps:
+    if not protocol:
         st.warning("No approved instruction steps are available for this protocol. Please contact emergency services.")
-        if st.button("View Incident Summary →", key="guidance_empty_summary"):
+        if st.button("View Incident Summary →", key="guidance_missing_protocol_summary"):
             update_session_state("page", "summary")
             st.rerun()
     else:
-        idx = st.session_state["current_step"]
-        idx = max(0, min(idx, len(steps) - 1))
-        step_obj = steps[idx]
-
-        st.subheader(f"{get_text('guidance_title', lang)} — {get_protocol_text(protocol.get('emergency_name'), lang)}")
-        st.caption(f"Protocol Status: {protocol.get('status', 'UNVERIFIED')} | Step {idx + 1} of {len(steps)}")
-
-        original_text = get_protocol_text(step_obj.get("text"), lang)
-        warning_text = get_protocol_text(step_obj.get("warning"), lang)
-
-        st.markdown(
-            f'<div class="royal-card"><h4 style="margin:0 0 0.4rem;color:#0B1F3A;">Approved Instruction</h4><p style="margin:0;font-size:1.03rem;">{original_text}</p></div>',
-            unsafe_allow_html=True,
-        )
-        if warning_text:
-            st.warning(f"Safety Warning: {warning_text}")
-
-        step_num = step_obj.get("step", idx + 1)
-        confirmed = st.checkbox(
-            get_text("confirm_step", lang),
-            value=(step_num in st.session_state["completed_steps"]),
-            key=f"chk_{step_num}",
-        )
-        completed = set(st.session_state["completed_steps"])
-        if confirmed:
-            completed.add(step_num)
-        else:
-            completed.discard(step_num)
-        update_session_state("completed_steps", sorted(completed))
-
-        c_prev, c_ai, c_next = st.columns(3)
-        with c_prev:
-            if st.button(f"⬅️ {get_text('previous', lang)}", disabled=(idx == 0), use_container_width=True):
-                update_session_state("current_step", idx - 1)
-                st.rerun()
-        with c_ai:
-            if st.button(f"✨ {get_text('explain_simply', lang)}", use_container_width=True):
-                result = explain_instruction(original_text, lang)
-                explanations = dict(st.session_state["ai_explanations"])
-                if result["ok"]:
-                    explanations[str(step_num)] = result["explanation"]
-                    update_session_state("ai_explanations", explanations)
-                    update_session_state("ai_error", None)
-                else:
-                    update_session_state("ai_error", result["error"])
-                st.rerun()
-        with c_next:
-            if idx < len(steps) - 1:
-                if st.button(f"{get_text('next', lang)} ➡️", type="primary", use_container_width=True):
-                    update_session_state("current_step", idx + 1)
-                    st.rerun()
-            else:
-                if st.button("View Incident Summary →", type="primary", use_container_width=True):
-                    update_session_state("page", "summary")
-                    st.rerun()
-
-        if st.session_state.get("ai_error"):
-            st.info(st.session_state["ai_error"])
-
-        ai_text = st.session_state["ai_explanations"].get(str(step_num))
-        if ai_text:
-            st.markdown(
-                f'<div class="ai-box"><strong>AI-Assisted Explanation (Original instruction remains primary above):</strong><br>{ai_text}</div>',
-                unsafe_allow_html=True,
-            )
+        render_guidance_section(protocol)
 
 elif page == "summary":
     st.subheader(get_text("summary_title", lang))
