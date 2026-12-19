@@ -127,6 +127,13 @@ st.markdown(
             line-height: 1.2;
             margin: 0.2rem 0;
         }}
+        .contact-number a {{
+            color: #B91C1C;
+            text-decoration: none;
+        }}
+        .contact-number a:hover {{
+            text-decoration: underline;
+        }}
         .contact-meta {{
             font-size: 0.78rem;
             color: #475569;
@@ -203,6 +210,25 @@ st.markdown(
 )
 
 
+def can_access_page(target_page: str) -> bool:
+    triage = st.session_state.get("initial_triage")
+    emergency = st.session_state.get("selected_emergency")
+    protocol = get_protocol(emergency) if emergency else None
+    has_instructions = bool(protocol and protocol.get("instructions"))
+
+    if target_page in {"home", "triage"}:
+        return True
+    if target_page == "categories":
+        return triage == "no"
+    if target_page == "screening":
+        return triage == "no" and emergency is not None
+    if target_page == "guidance":
+        return triage == "no" and emergency is not None and has_instructions
+    if target_page == "summary":
+        return triage == "yes" or emergency is not None
+    return False
+
+
 def render_emergency_banner() -> None:
     contacts = get_available_contacts()
     st.markdown(
@@ -235,13 +261,49 @@ def render_emergency_banner() -> None:
                 f"""
                 <div class="contact-card">
                     <div class="contact-name">🚑 {name}</div>
-                    <div class="contact-number">{num}</div>
+                    <div class="contact-number"><a href="tel:{num}">📞 {num}</a></div>
                     <div class="contact-meta"><strong>Region:</strong> {region}</div>
                     <div class="contact-meta">{note}</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
+
+
+def render_triage_escalation_pathway() -> None:
+    st.error(f"**{get_text('critical_alert_title', lang)}** — {get_text('critical_alert_body', lang)}")
+    contacts = get_available_contacts()
+    if contacts:
+        st.markdown("#### Priority Escalation Contacts (Tap on supported mobile devices; does not auto-dial)")
+        cols = st.columns(min(len(contacts), 3))
+        for idx, service in enumerate(contacts[:3]):
+            with cols[idx]:
+                num = service["number"]
+                st.markdown(
+                    f"""
+                    <div class="royal-card">
+                        <div style="font-weight:700;color:#0B1F3A;">{service["name"]}</div>
+                        <div style="font-size:1.3rem;font-weight:800;color:#B91C1C;">
+                            <a href="tel:{num}" style="color:#B91C1C;text-decoration:none;">{num}</a>
+                        </div>
+                        <div style="font-size:0.82rem;color:#475569;">{service.get("availability_note", "")}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+    st.info(
+        "Immediate Escalation Pathway: Stay on the line with emergency dispatch, keep the airway clear if safe, "
+        "do not delay for scenario screening, and follow certified CPR/resuscitation instructions from your responder."
+    )
+    c_sum, c_rst = st.columns(2)
+    with c_sum:
+        if st.button("Proceed to Incident Summary →", key="triage_to_summary", type="primary", use_container_width=True):
+            update_session_state("page", "summary")
+            st.rerun()
+    with c_rst:
+        if st.button(f"🔄 {get_text('reset_session', lang)}", key="triage_reset", use_container_width=True):
+            reset_session(preserve_language=True)
+            st.rerun()
 
 
 with st.sidebar:
@@ -268,7 +330,9 @@ with st.sidebar:
         ("summary", "📄 Summary"),
     ]
     for page_key, label in nav_items:
-        if st.button(label, use_container_width=True, key=f"nav_{page_key}"):
+        unlocked = can_access_page(page_key)
+        btn_label = label if unlocked else f"🔒 {label.split(' ', 1)[1]}"
+        if st.button(btn_label, use_container_width=True, disabled=not unlocked, key=f"nav_{page_key}"):
             update_session_state("page", page_key)
             st.rerun()
 
@@ -279,6 +343,12 @@ with st.sidebar:
 
 render_emergency_banner()
 page = st.session_state["page"]
+
+# Enforce workflow guards even if session state is manipulated
+if not can_access_page(page):
+    st.warning("Complete the required triage and screening steps in order before opening this screen.")
+    page = "triage" if st.session_state.get("initial_triage") is None else "categories"
+    update_session_state("page", page)
 
 if page == "home":
     st.markdown(
@@ -302,26 +372,28 @@ if page == "home":
 
 elif page == "triage":
     st.subheader(get_text("triage_title", lang))
-    st.markdown(f'<div class="royal-card"><h3 style="margin:0;color:#0B1F3A;">{get_text("triage_question", lang)}</h3></div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="royal-card"><h3 style="margin:0;color:#0B1F3A;">{get_text("triage_question", lang)}</h3></div>',
+        unsafe_allow_html=True,
+    )
     c1, c2 = st.columns(2)
     with c1:
         if st.button(f"🚨 {get_text('yes', lang)}", use_container_width=True, type="primary"):
             result = evaluate_initial_triage("yes")
             update_session_state("initial_triage", "yes")
+            update_session_state("selected_emergency", None)
             update_session_state("red_flags", [result])
             st.rerun()
     with c2:
         if st.button(f"➡️ {get_text('no', lang)}", use_container_width=True):
             evaluate_initial_triage("no")
             update_session_state("initial_triage", "no")
+            update_session_state("red_flags", [])
             update_session_state("page", "categories")
             st.rerun()
 
     if st.session_state.get("initial_triage") == "yes":
-        st.error(f"**{get_text('critical_alert_title', lang)}** — {get_text('critical_alert_body', lang)}")
-        if st.button("View Incident Summary", key="triage_to_summary"):
-            update_session_state("page", "summary")
-            st.rerun()
+        render_triage_escalation_pathway()
 
 elif page == "categories":
     st.subheader(get_text("select_emergency_title", lang))
@@ -354,54 +426,66 @@ elif page == "categories":
 
 elif page == "screening":
     pid = st.session_state.get("selected_emergency")
-    if not pid:
-        st.info("Please select an emergency category first.")
-        if st.button("Go to Categories"):
-            update_session_state("page", "categories")
-            st.rerun()
+    protocol = get_protocol(pid) if pid else None
+    if not protocol:
+        st.error("Protocol file missing or invalid.")
     else:
-        protocol = get_protocol(pid)
-        if not protocol:
-            st.error("Protocol file missing or invalid.")
+        st.subheader(f"{get_text('screening_title', lang)} — {get_protocol_text(protocol.get('emergency_name'), lang)}")
+        responses = dict(st.session_state["screening_responses"])
+        questions = protocol.get("screening_questions", [])
+        for q in questions:
+            qid = q["id"]
+            st.markdown(
+                f'<div class="royal-card"><strong>{get_protocol_text(q.get("question"), lang)}</strong></div>',
+                unsafe_allow_html=True,
+            )
+            col_y, col_n = st.columns(2)
+            with col_y:
+                if st.button(get_text("yes", lang), key=f"y_{qid}", use_container_width=True):
+                    responses[qid] = "yes"
+                    update_session_state("screening_responses", responses)
+                    st.rerun()
+            with col_n:
+                if st.button(get_text("no", lang), key=f"n_{qid}", use_container_width=True):
+                    responses[qid] = "no"
+                    update_session_state("screening_responses", responses)
+                    st.rerun()
+            if qid in responses:
+                st.caption(f"Recorded: {responses[qid].upper()}")
+
+        flags = detect_red_flags(protocol, responses)
+        update_session_state("red_flags", flags)
+        if flags:
+            for rf in flags:
+                st.error(f"⚠️ RED FLAG: {get_protocol_text(rf.get('alert'), lang)}")
         else:
-            st.subheader(f"{get_text('screening_title', lang)} — {get_protocol_text(protocol.get('emergency_name'), lang)}")
-            responses = st.session_state["screening_responses"]
-            for q in protocol.get("screening_questions", []):
-                qid = q["id"]
-                st.markdown(f'<div class="royal-card"><strong>{get_protocol_text(q.get("question"), lang)}</strong></div>', unsafe_allow_html=True)
-                col_y, col_n = st.columns(2)
-                with col_y:
-                    if st.button(get_text("yes", lang), key=f"y_{qid}", use_container_width=True):
-                        responses[qid] = "yes"
-                        update_session_state("screening_responses", responses)
-                        st.rerun()
-                with col_n:
-                    if st.button(get_text("no", lang), key=f"n_{qid}", use_container_width=True):
-                        responses[qid] = "no"
-                        update_session_state("screening_responses", responses)
-                        st.rerun()
-                if qid in responses:
-                    st.caption(f"Recorded: {responses[qid].upper()}")
+            st.success("No red flags detected in current responses. Negative screening does not guarantee safety.")
 
-            flags = detect_red_flags(protocol, responses)
-            update_session_state("red_flags", flags)
-            if flags:
-                for rf in flags:
-                    st.error(f"⚠️ RED FLAG: {get_protocol_text(rf.get('alert'), lang)}")
-
-            if st.button("Continue to Step-by-Step Guidance →", type="primary"):
+        # Always available whether red flags are detected or not
+        has_steps = bool(protocol.get("instructions"))
+        if has_steps:
+            if st.button("Continue to Step-by-Step Guidance →", key="screening_to_guidance", type="primary"):
+                update_session_state("current_step", 0)
                 update_session_state("page", "guidance")
+                st.rerun()
+        else:
+            st.warning("No approved instruction steps are available for this protocol yet. Escalate to emergency services.")
+            if st.button("Proceed to Incident Summary →", key="screening_empty_to_summary"):
+                update_session_state("page", "summary")
                 st.rerun()
 
 elif page == "guidance":
     pid = st.session_state.get("selected_emergency")
     protocol = get_protocol(pid) if pid else None
-    if not protocol:
-        st.info("Select an emergency category to view guidance.")
+    steps = protocol.get("instructions", []) if protocol else []
+    if not protocol or not steps:
+        st.warning("No approved instruction steps are available for this protocol. Please contact emergency services.")
+        if st.button("View Incident Summary →", key="guidance_empty_summary"):
+            update_session_state("page", "summary")
+            st.rerun()
     else:
-        steps = protocol.get("instructions", [])
         idx = st.session_state["current_step"]
-        idx = max(0, min(idx, len(steps) - 1)) if steps else 0
+        idx = max(0, min(idx, len(steps) - 1))
         step_obj = steps[idx]
 
         st.subheader(f"{get_text('guidance_title', lang)} — {get_protocol_text(protocol.get('emergency_name'), lang)}")
@@ -417,16 +501,17 @@ elif page == "guidance":
         if warning_text:
             st.warning(f"Safety Warning: {warning_text}")
 
+        step_num = step_obj.get("step", idx + 1)
         confirmed = st.checkbox(
             get_text("confirm_step", lang),
-            value=(step_obj["step"] in st.session_state["completed_steps"]),
-            key=f"chk_{step_obj['step']}",
+            value=(step_num in st.session_state["completed_steps"]),
+            key=f"chk_{step_num}",
         )
         completed = set(st.session_state["completed_steps"])
         if confirmed:
-            completed.add(step_obj["step"])
+            completed.add(step_num)
         else:
-            completed.discard(step_obj["step"])
+            completed.discard(step_num)
         update_session_state("completed_steps", sorted(completed))
 
         c_prev, c_ai, c_next = st.columns(3)
@@ -437,9 +522,9 @@ elif page == "guidance":
         with c_ai:
             if st.button(f"✨ {get_text('explain_simply', lang)}", use_container_width=True):
                 result = explain_instruction(original_text, lang)
-                explanations = st.session_state["ai_explanations"]
+                explanations = dict(st.session_state["ai_explanations"])
                 if result["ok"]:
-                    explanations[str(step_obj["step"])] = result["explanation"]
+                    explanations[str(step_num)] = result["explanation"]
                     update_session_state("ai_explanations", explanations)
                     update_session_state("ai_error", None)
                 else:
@@ -458,7 +543,7 @@ elif page == "guidance":
         if st.session_state.get("ai_error"):
             st.info(st.session_state["ai_error"])
 
-        ai_text = st.session_state["ai_explanations"].get(str(step_obj["step"]))
+        ai_text = st.session_state["ai_explanations"].get(str(step_num))
         if ai_text:
             st.markdown(
                 f'<div class="ai-box"><strong>AI-Assisted Explanation (Original instruction remains primary above):</strong><br>{ai_text}</div>',
