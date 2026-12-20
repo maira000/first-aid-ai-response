@@ -3,8 +3,8 @@
   "status": "PLACEHOLDER_PENDING_CLINICAL_REVIEW",
   "emergency_name": { "en": "Severe Bleeding", "ur": "شدید خون بہنا" },
   "description": {
-    "en": "Placeholder protocol structure. Replace with medically reviewed Severe Bleeding steps before public release.",
-    "ur": "عارضی پروٹوکول ڈھانچہ۔ حتمی اجرا سے قبل طبی طور پر منظور شدہ ہدایات شامل کریں۔"
+    "en": "Placeholder protocol structure. Not clinical guidance. Replace with Severe Bleeding steps reviewed by a qualified medical professional before public release.",
+    "ur": "عارضی پروٹوکول ڈھانچہ۔ یہ طبی رہنمائی نہیں ہے۔ عوامی اجرا سے قبل اس کی جگہ کسی اہل طبی ماہر کی جانب سے جائزہ شدہ شدید خون بہنے کی ہدایات شامل کریں۔"
   },
   "screening_questions": [
     {
@@ -29,8 +29,8 @@
     {
       "step": 1,
       "text": {
-        "en": "[PLACEHOLDER] Apply firm, direct pressure over the wound using clean cloth or gauze.",
-        "ur": "[عارضی] صاف کپڑے یا گوز سے زخم پر مضبوط براہِ راست دباؤ ڈالیں۔"
+        "en": "[PLACEHOLDER – not clinical guidance] Apply firm, direct pressure over the wound using clean cloth or gauze.",
+        "ur": "[عارضی – طبی رہنمائی نہیں] صاف کپڑے یا گوز سے زخم پر مضبوط براہِ راست دباؤ ڈالیں۔"
       },
       "warning": {
         "en": "Do not remove embedded objects.",
