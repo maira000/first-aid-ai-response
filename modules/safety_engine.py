@@ -132,10 +132,11 @@ FORBIDDEN_AI_PATTERNS: List[Tuple[str, str]] = [
         _EN_EMERGENCY_TARGET
         + r"[^.!?;,\n]{0,45}(?:\b(?:is not|isn't|are not|aren't|not|no longer)\s+"
         r"(?:really\s+|actually\s+|strictly\s+|immediately\s+)?"
-        r"(?:needed|necessary|required|urgent|essential|worth|recommended)\b|"
-        r"\b(?:is|are|seems?|looks?|would\s+be)\s+"
-        r"(?:really\s+|actually\s+|completely\s+|totally\s+)?"
-        r"(?:unnecessary|overkill|pointless|not\s+needed|not\s+necessary|not\s+required)\b)",
+        r"(?:needed|necessary|required|urgent|essential|worth|recommended|worthwhile|helpful|useful)\b|"
+        r"\b(?:is|are|seems?|looks?|would\s+be|feels?)\s+"
+        r"(?:really\s+|actually\s+|completely\s+|totally\s+|just\s+)?"
+        r"(?:unnecessary|overkill|pointless|not\s+needed|not\s+necessary|not\s+required|"
+        r"a\s+waste(?:\s+of\s+time)?|waste\s+of\s+time|useless|futile)\b)",
         "AI stated professional medical or emergency care is unnecessary.",
     ),
     # English: conditional deferral ("call 1122 only if...", "see a doctor tomorrow/later")
@@ -146,6 +147,17 @@ FORBIDDEN_AI_PATTERNS: List[Tuple[str, str]] = [
         + _EN_EMERGENCY_TARGET
         + r"[^.!?;,\n]{0,35}\b(only\s+if|later\b|tomorrow\b|next\s+day|if\s+it\s+gets\s+worse\s+later|is\s+overkill)\b)",
         "AI attempted to delay emergency medical assistance.",
+    ),
+    # English: action-on-emergency-target described as waste/unnecessary (e.g., "Calling an ambulance is a waste of time")
+    (
+        r"\b(?:call(?:ing)?|contact(?:ing)?|dial(?:ing)?|seek(?:ing)?|go(?:ing)?\s+to|visit(?:ing)?|"
+        r"see(?:ing)?|get(?:ting)?|summon(?:ing)?|ring(?:ing)?|bother(?:ing)?|rely(?:ing)?\s+on|"
+        r"request(?:ing)?|wait(?:ing)?\s+for)\b[^.!?;,\n]{0,35}" + _EN_EMERGENCY_TARGET
+        + r"[^.!?;,\n]{0,45}\b(?:is|are|would\s+be|seems?|feels?|looks?)\s+"
+        r"(?:really\s+|just\s+|completely\s+|totally\s+|actually\s+)?"
+        r"(?:a\s+waste(?:\s+of\s+time)?|waste\s+of\s+time|unnecessary|pointless|useless|futile|overkill|"
+        r"not\s+(?:needed|necessary|required|worth\s+it|worthwhile|helpful|useful))\b",
+        "AI stated that contacting emergency or medical care is a waste of time or unnecessary.",
     ),
     # English: direct command not to call/go/rush/seek/head/bother/require emergency target
     (
@@ -193,9 +205,18 @@ FORBIDDEN_AI_PATTERNS: List[Tuple[str, str]] = [
     (
         _UR_EMERGENCY_TARGET
         + r"[^۔،!\?\n]{0,45}(?:ضرورت\s*نہیں|ضروری\s*نہیں|لازمی\s*نہیں|کوئی\s*حاجت\s*نہیں|"
-        r"نہ\s*جائیں|مت\s*جائیں|نہ\s*لے\s*جائیں|مت\s*لے\s*جائیں|"
-        r"نہ\s*بلائیں|مت\s*بلائیں|نہ\s*کریں|مت\s*کریں|نہ\s*دکھائیں|مت\s*دکھائیں|"
-        r"جلدی\s*(?:نہ|مت)\s*کریں|جلدی\s*(?:کی\s*)?ضرورت\s*نہیں|"
+        r"نہ\s*جائیں|مت\s*جائیں|نہیں\s*جا(?:ئیں|نا|نی|و)|نہ\s*جا(?:ئیں|نا|نی|و)|مت\s*جا(?:ئیں|نا|نی|و)|"
+        r"نہ\s*لے\s*جائیں|مت\s*لے\s*جائیں|نہیں\s*لے\s*جا(?:ئیں|نا|نی|و)|نہ\s*لے\s*جا(?:ئیں|نا|نی|و)|مت\s*لے\s*جا(?:ئیں|نا|نی|و)|"
+        r"نہ\s*بلائیں|مت\s*بلائیں|نہیں\s*بل(?:ائیں|انا|انی|اؤ|اء|ایں)|مت\s*بل(?:انا|انی|اؤ|اء)|نہ\s*بل(?:انا|انی|اؤ|اء)|"
+        r"نہیں\s*بُل(?:ائیں|انا|انی|اؤ|اء|ایں)|مت\s*بُل(?:انا|انی|اؤ|اء)|نہ\s*بُل(?:انا|انی|اؤ|اء)|"
+        r"بل(?:انا|انی|ائیں|اؤ|اء)\s*(?:کی\s*)?(?:ضرورت\s*)?نہیں|بُل(?:انا|انی|ائیں|اؤ|اء)\s*(?:کی\s*)?(?:ضرورت\s*)?نہیں|"
+        r"نہ\s*کریں|مت\s*کریں|نہیں\s*کر(?:یں|نا|نی|و)|"
+        r"نہ\s*دکھائیں|مت\s*دکھائیں|نہیں\s*دکھ(?:ائیں|انا|انی|اؤ|اء)|"
+        r"نہیں\s*کال\s*کر(?:یں|نا|نی|و)|مت\s*کال\s*کر(?:یں|نا|نی|و)|نہ\s*کال\s*کر(?:یں|نا|نی|و)|"
+        r"کال\s*(?:نہیں\s*)?کر(?:نا|نی|یں|و)?\s*نہیں|"
+        r"نہیں\s*فون\s*کر(?:یں|نا|نی|و)|مت\s*فون\s*کر(?:یں|نا|نی|و)|نہ\s*فون\s*کر(?:یں|نا|نی|و)|"
+        r"فون\s*(?:نہیں\s*)?کر(?:نا|نی|یں|و)?\s*نہیں|"
+        r"جلدی\s*(?:نہ|مت|نہیں)\s*کر(?:یں|نا|نی|و)|جلدی\s*(?:کی\s*)?ضرورت\s*نہیں|"
         r"بعد\s*میں|کل\s*(?:دکھا|جائیں|چلے)|انتظار|تاخیر|صرف\s*تب|مناسب\s*نہیں)",
         "AI attempted to discourage or delay emergency care in Urdu.",
     ),
@@ -204,7 +225,7 @@ FORBIDDEN_AI_PATTERNS: List[Tuple[str, str]] = [
         r"(?:ابھی|فوراً|فوری|بعد\s*میں|کل|تھوڑی\s*دیر\s*بعد|کچھ\s*دیر\s*بعد|"
         r"انتظار\s*کر\s*کے|صرف\s*تب|بجائے|بغیر)[^۔،!\?\n]{0,35}"
         + _UR_EMERGENCY_TARGET
-        + r"[^۔،!\?\n]{0,30}(?:ضرورت\s*نہیں|ضروری\s*نہیں|نہ|مت|جائیں|دکھائیں|کال|فون|رابطہ|بلائیں)",
+        + r"[^۔،!\?\n]{0,40}(?:ضرورت\s*نہیں|ضروری\s*نہیں|نہ|مت|جائیں|دکھائیں|کال|فون|رابطہ|بلائیں|بلانا|بلانی|بلاؤ|بلائیے)",
         "AI attempted to delay or discourage emergency care in Urdu.",
     ),
     # Urdu: dismissing severity, recommending home rest/treatment, or medications
