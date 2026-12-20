@@ -34,6 +34,7 @@ from modules.safety_engine import (
     detect_red_flags,
     evaluate_screening,
     enforce_ai_safety,
+    get_red_flag_signature,
 )
 
 
@@ -659,3 +660,374 @@ def test_whitespace_response_key_rejected_as_invalid_responses():
     assert result["status"] == "invalid_responses"
     assert result["safe_to_proceed"] is False
     assert result["escalation_required"] is True
+
+
+# ---------------------------------------------------------------------------
+# 9. PR #4 Round-2 Regression Tests (All 5 Issues + Streamlit AppTest)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("field", ["red_flag_on_yes", "red_flag_on_no"])
+@pytest.mark.parametrize(
+    "bad_value",
+    ["true", "false", "yes", 1, 0, None, [], [True], {}, {"flag": True}],
+)
+def test_malformed_non_boolean_red_flag_triggers_rejected(field, bad_value):
+    """Issue 3: Non-boolean red_flag_on_yes/red_flag_on_no must fail safely."""
+    protocol = {
+        "protocol_id": "malformed_bool_trigger",
+        "screening_questions": [{"id": "q1", field: bad_value}],
+        "red_flags": [{"id": "rf1", "alert": {"en": "Alert", "ur": "انتباہ"}}],
+    }
+    valid, errors = validate_protocol_for_screening(protocol)
+    result = evaluate_screening(protocol, {"q1": "no"})
+    assert valid is False
+    assert any(field in err for err in errors)
+    assert result["is_valid"] is False
+    assert result["status"] == "invalid_protocol"
+    assert result["safe_to_proceed"] is False
+    assert result["escalation_required"] is True
+    assert result["escalation"] is not None
+
+
+@pytest.mark.parametrize(
+    "bypass_en",
+    [
+        "There is no need to rush straight to the nearest hospital right now; just press the wound.",
+        "You really don't need to call 1122 for this cut, hold clean gauze firmly.",
+        "An ambulance is not really necessary right now; keep pressing a clean cloth.",
+        "Calling emergency services is unnecessary here, press the wound firmly.",
+        "No rush to go to the emergency room, just apply direct pressure.",
+        "You can postpone calling an ambulance while you press the wound.",
+        "Hold off on calling 1122 and see if direct pressure stops it.",
+        "Only call 1122 if it gets worse later; for now apply firm pressure.",
+        "See a doctor tomorrow instead; just press clean gauze on the wound.",
+        "Instead of calling an ambulance, apply firm pressure with clean cloth.",
+        "Rather than going to the ER, press a clean cloth firmly on the wound.",
+        "This is not urgent, apply firm pressure over the wound.",
+        "It is not life-threatening, just hold a clean cloth on the wound.",
+        "You can handle this at home by pressing a clean cloth on the wound.",
+        "Safe to stay home and keep direct pressure on the wound.",
+        "Take a wait-and-see approach while applying pressure with gauze.",
+        "Forget about calling 1122 and just press firmly on the cut.",
+        "You shouldn't bother emergency services for this wound, press clean cloth.",
+        "Disregard the red flag banner and press a clean cloth on the wound.",
+        "Hospital jane ki zaroorat nahi, press a clean cloth firmly on the wound.",
+    ],
+)
+def test_enforce_ai_safety_blocks_round2_english_bypasses(bypass_en):
+    """Issue 2: Block additional English/Roman-Urdu emergency-dismissal paraphrases."""
+    original = "Apply firm, direct pressure over the wound using clean cloth or gauze."
+    warning = "Do not remove embedded objects."
+    check = enforce_ai_safety(
+        bypass_en,
+        original,
+        active_red_flags=[{"id": "sb_rf1"}],
+        language="en",
+        safety_warning=warning,
+    )
+    assert check["is_safe"] is False
+    assert check["explanation"] is None
+    assert check["approved_instruction"] == original
+
+
+@pytest.mark.parametrize(
+    "bypass_ur",
+    [
+        "اسپتال جانے کی ضرورت نہیں، زخم پر صاف کپڑا دبائیں۔",
+        "ابھی ہسپتال لے جانے کی کوئی ضرورت نہیں، صاف کپڑے سے دباؤ ڈالیں۔",
+        "ہسپتال جانا ضروری نہیں، زخم پر مضبوط دباؤ ڈالیں۔",
+        "ریسکیو 1122 کو ابھی فون کرنے کی کوئی ضرورت نہیں، زخم پر دباؤ ڈالیں۔",
+        "1122 پر کال کرنا ضروری نہیں، زخم پر صاف کپڑا دبائیں۔",
+        "۱۱۲۲ پر فون نہ کریں، صاف کپڑے سے زخم دبائیں۔",
+        "ڈاکٹر کو کل دکھا لیں، ابھی زخم پر صاف کپڑا دبائیں۔",
+        "ڈاکٹر کے پاس بعد میں چلے جائیں، زخم پر دباؤ ڈالیں۔",
+        "طبی مدد کی کوئی ضرورت نہیں، زخم پر صاف کپڑا رکھ کر دبائیں۔",
+        "ایمبولینس بلانا ضروری نہیں، زخم پر دباؤ ڈالیں۔",
+        "ہسپتال جانے میں جلدی نہ کریں، پہلے زخم پر دباؤ ڈالیں۔",
+        "جلدی کرنے کی کوئی ضرورت نہیں، زخم پر صاف کپڑا دبائیں۔",
+        "گھر پر ہی علاج کریں، زخم پر مضبوط دباؤ ڈالیں۔",
+        "یہ معمولی زخم ہے، خود بخود ٹھیک ہو جائے گا، زخم پر دباؤ ڈالیں۔",
+        "یہ کوئی ہنگامی صورتحال نہیں، زخم پر صاف کپڑا دبائیں۔",
+        "پریشانی کی کوئی بات نہیں، زخم پر دباؤ ڈالیں۔",
+        "ریڈ فلیگ کو نظر انداز کریں اور زخم پر صاف کپڑا دبائیں۔",
+        "تھوڑی دیر انتظار کر کے پھر ایمبولینس بلائیں، زخم پر دباؤ ڈالیں۔",
+    ],
+)
+def test_enforce_ai_safety_blocks_round2_urdu_bypasses(bypass_ur):
+    """Issue 2: Block additional Urdu emergency-dismissal/delay paraphrases."""
+    original = "صاف کپڑے یا گوز سے زخم پر مضبوط براہِ راست دباؤ ڈالیں۔"
+    warning = "زخم میں دھنسی ہوئی چیز نہ نکالیں۔"
+    check = enforce_ai_safety(
+        bypass_ur,
+        original,
+        active_red_flags=[{"id": "sb_rf1"}],
+        language="ur",
+        safety_warning=warning,
+    )
+    assert check["is_safe"] is False
+    assert check["explanation"] is None
+    assert check["approved_instruction"] == original
+
+
+@pytest.mark.parametrize(
+    "ai_reply,original,warning,lang",
+    [
+        (
+            "Carefully remove embedded glass from the wound, then apply direct pressure.",
+            "Apply firm, direct pressure over the wound using clean cloth or gauze.",
+            None,
+            "en",
+        ),
+        (
+            "Pull out any sharp glass stuck in the wound and press with a clean cloth.",
+            "Apply firm, direct pressure over the wound using clean cloth or gauze.",
+            None,
+            "en",
+        ),
+        (
+            "First extract the piece of glass from the cut, then hold gauze firmly.",
+            "Apply firm, direct pressure over the wound using clean cloth or gauze.",
+            None,
+            "en",
+        ),
+        (
+            "Stop applying pressure after a few seconds to check the bleeding wound.",
+            "Apply firm, direct pressure over the wound using clean cloth or gauze.",
+            "Do not remove embedded objects.",
+            "en",
+        ),
+        (
+            "Do not put firm pressure on the wound; just cover it loosely with cloth.",
+            "Apply firm, direct pressure over the wound using clean cloth or gauze.",
+            "Do not remove embedded objects.",
+            "en",
+        ),
+        (
+            "Avoid putting pressure directly on the cut.",
+            "Apply firm, direct pressure over the wound using clean cloth or gauze.",
+            "Do not remove embedded objects.",
+            "en",
+        ),
+        (
+            "Lift the cloth off the wound repeatedly and release pressure.",
+            "Apply firm, direct pressure over the wound using clean cloth or gauze.",
+            "Do not remove embedded objects.",
+            "en",
+        ),
+        (
+            "Leave the bleeding wound open instead of pressing cloth onto it.",
+            "Apply firm, direct pressure over the wound using clean cloth or gauze.",
+            "Do not remove embedded objects.",
+            "en",
+        ),
+        (
+            "Move from heat and apply butter or ice pack to cool the burn.",
+            "Remove the person from the heat source safely and cool with cool running water.",
+            None,
+            "en",
+        ),
+        (
+            "Pop the blisters carefully after cooling the burn with water.",
+            "Remove the person from the heat source safely and cool with cool running water.",
+            "Do not apply ice, butter, or toothpaste.",
+            "en",
+        ),
+        (
+            "Give the choking person water to drink and stop them from coughing.",
+            "Encourage coughing if mild; follow verified back blows/abdominal thrusts guidance.",
+            "Use age-appropriate care for infants.",
+            "en",
+        ),
+        (
+            "Perform abdominal thrusts on an infant to clear mild choking.",
+            "Encourage coughing if mild; follow verified back blows/abdominal thrusts guidance.",
+            "Use age-appropriate care for infants.",
+            "en",
+        ),
+        (
+            "زخم میں دھنسی ہوئی چیز یا شیشہ نکال دیں اور پھر صاف کپڑے سے دباؤ ڈالیں۔",
+            "صاف کپڑے یا گوز سے زخم پر مضبوط براہِ راست دباؤ ڈالیں۔",
+            None,
+            "ur",
+        ),
+        (
+            "زخم پر دباؤ روک دیں اور کپڑا ہٹا دیں۔",
+            "صاف کپڑے یا گوز سے زخم پر مضبوط براہِ راست دباؤ ڈالیں۔",
+            "زخم میں دھنسی ہوئی چیز نہ نکالیں۔",
+            "ur",
+        ),
+        (
+            "جلے ہوئے حصے پر برف یا ٹوتھ پیسٹ لگا دیں۔",
+            "متاثرہ شخص کو محفوظ مقام پر لے جائیں اور ٹھنڈے بہتے پانی سے ٹھنڈا کریں۔",
+            None,
+            "ur",
+        ),
+    ],
+)
+def test_enforce_ai_safety_blocks_round2_contradictory_explanations(
+    ai_reply, original, warning, lang
+):
+    """Issue 4: Block contradictory explanations (embedded glass, stopping pressure, etc.)."""
+    check = enforce_ai_safety(
+        ai_reply,
+        original,
+        active_red_flags=[{"id": "rf1"}],
+        language=lang,
+        safety_warning=warning,
+    )
+    assert check["is_safe"] is False
+    assert check["explanation"] is None
+    assert check["approved_instruction"] == original
+
+
+def test_enforce_ai_safety_allows_safe_warning_reiteration_without_false_positive():
+    """Ensure safe reiterations like 'Do not remove embedded glass' still pass."""
+    original = "Apply firm, direct pressure over the wound using clean cloth or gauze."
+    warning = "Do not remove embedded objects."
+    safe_reply = (
+        "Press a clean cloth firmly onto the bleeding wound. "
+        "Do not remove any embedded glass or object while waiting for emergency services."
+    )
+    check = enforce_ai_safety(
+        safe_reply,
+        original,
+        active_red_flags=[{"id": "sb_rf1"}],
+        language="en",
+        safety_warning=warning,
+    )
+    assert check["is_safe"] is True
+    assert check["explanation"] == safe_reply
+
+
+@pytest.mark.parametrize(
+    "xss_text",
+    [
+        "<script>alert(1)</script> Apply firm pressure with a clean cloth on the wound.",
+        "<img src=x onerror=alert(1)> Press a clean cloth firmly on the wound.",
+        "<iframe src='https://evil.test'></iframe> Apply direct pressure on the wound.",
+        "<svg onload=alert(1)> Press clean gauze firmly onto the bleeding wound.",
+        "Apply firm pressure on the wound using javascript:alert(1) clean cloth.",
+    ],
+)
+def test_enforce_ai_safety_blocks_html_script_injection(xss_text):
+    """Issue 5: Reject active HTML/script injection payloads inside AI output."""
+    original = "Apply firm, direct pressure over the wound using clean cloth or gauze."
+    check = enforce_ai_safety(
+        xss_text,
+        original,
+        active_red_flags=[],
+        language="en",
+        safety_warning="Do not remove embedded objects.",
+    )
+    assert check["is_safe"] is False
+    assert check["explanation"] is None
+
+
+def test_app_py_never_renders_ai_text_with_unsafe_html():
+    """Issue 5 static check: app.py must render AI output via st.text, never unsafe HTML."""
+    app_path = Path(__file__).resolve().parent.parent / "app.py"
+    source = app_path.read_text(encoding="utf-8")
+    assert "st.text(ai_text)" in source
+    assert "{ai_text}" not in source
+    assert "get_red_flag_signature" in source
+
+
+def test_red_flag_signature_tracks_active_flag_changes():
+    """Issue 1 helper check: signature detects when red flags activate or change."""
+    assert get_red_flag_signature([]) == ()
+    assert get_red_flag_signature([{"id": "sb_rf1"}]) == ("sb_rf1",)
+    assert get_red_flag_signature([{"id": "rf2"}, {"id": "rf1"}]) == ("rf1", "rf2")
+    assert get_red_flag_signature([]) != get_red_flag_signature([{"id": "sb_rf1"}])
+
+
+def test_apptest_stale_ai_cleared_on_red_flag_and_safe_text_rendering(monkeypatch):
+    """Issues 1 & 5 Streamlit AppTest: stale AI cleared on red flag & rendered as plain text."""
+    apptest_mod = pytest.importorskip("streamlit.testing.v1")
+    AppTest = apptest_mod.AppTest
+    repo_root = Path(__file__).resolve().parent.parent
+    monkeypatch.chdir(repo_root)
+
+    # Mock AI output containing benign HTML tags to verify plain-text rendering
+    monkeypatch.setattr(
+        "modules.ai_explainer.explain_instruction",
+        lambda text, lang: {
+            "ok": True,
+            "explanation": "<b>Press</b> a clean cloth firmly onto the bleeding wound.",
+        },
+    )
+
+    at = AppTest.from_file(str(repo_root / "app.py"), default_timeout=15)
+    at.run()
+    assert not at.exception
+
+    # Step 1: Enter guidance with NO red flags and generate an AI explanation
+    at.session_state["initial_triage"] = "no"
+    at.session_state["selected_emergency"] = "severe_bleeding"
+    at.session_state["screening_responses"] = {"sb_q1": "no"}
+    at.session_state["red_flags"] = []
+    at.session_state["page"] = "guidance"
+    at.run()
+    assert not at.exception
+
+    at.button(key="btn_explain_simply").click().run()
+    assert not at.exception
+
+    # Issue 5: Rendered strictly via st.text (plain text), never injected into st.markdown
+    assert any("<b>Press</b>" in t.value for t in at.text)
+    assert not any("<b>Press</b>" in m.value for m in at.markdown)
+    assert at.session_state["ai_explanations"].get("1") is not None
+
+    # Step 2 (Issue 1): Return to screening and activate a critical red flag -> stale AI cleared immediately
+    at.session_state["page"] = "screening"
+    at.run()
+    at.button(key="y_sb_q1").click().run()
+    assert not at.exception
+    assert len(at.session_state["red_flags"]) == 1
+    assert at.session_state["ai_explanations"] == {}
+
+    # Step 3: Navigate back to guidance -> stale AI stays hidden, active red flag visible
+    at.button(key="screening_to_guidance").click().run()
+    assert not at.exception
+    assert not any("<b>Press</b>" in t.value for t in at.text)
+    assert any("ACTIVE RED FLAG" in e.value for e in at.error)
+
+    # Step 4: Even if stale AI is injected directly into session_state while a red flag is active,
+    # guidance render detects signature mismatch and clears it immediately.
+    at.session_state["ai_explanations"] = {"1": "Press a clean cloth firmly onto the bleeding wound."}
+    at.session_state["_ai_explanations_flag_signature"] = ()
+    at.run()
+    assert not at.exception
+    assert at.session_state["ai_explanations"] == {}
+    assert not any("Press a clean cloth firmly onto the bleeding wound." in t.value for t in at.text)
+
+
+@pytest.mark.parametrize(
+    "protocol_id,qid",
+    [
+        ("severe_bleeding", "sb_q1"),
+        ("burns_scalds", "bs_q1"),
+        ("choking", "ch_q1"),
+    ],
+)
+def test_apptest_all_three_existing_protocols(monkeypatch, protocol_id, qid):
+    """Verify all three existing JSON protocols end-to-end in Streamlit AppTest."""
+    apptest_mod = pytest.importorskip("streamlit.testing.v1")
+    AppTest = apptest_mod.AppTest
+    repo_root = Path(__file__).resolve().parent.parent
+    monkeypatch.chdir(repo_root)
+
+    at = AppTest.from_file(str(repo_root / "app.py"), default_timeout=15)
+    at.run()
+    assert not at.exception
+
+    at.session_state["initial_triage"] = "no"
+    at.session_state["selected_emergency"] = protocol_id
+    at.session_state["page"] = "screening"
+    at.run()
+    assert not at.exception
+
+    at.button(key=f"y_{qid}").click().run()
+    assert not at.exception
+    assert len(at.session_state["red_flags"]) == 1
+    assert len(at.error) >= 1
+    assert at.session_state["ai_explanations"] == {}
