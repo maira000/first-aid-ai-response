@@ -1,3 +1,4 @@
+
 {
   "app_title": "First-Aid AI Response",
   "app_subtitle": "Safety-First, Protocol-Driven Emergency Guidance System",
@@ -43,7 +44,7 @@
   "continue_guidance": "Continue to Step-by-Step Guidance →",
   "proceed_summary": "Proceed to Incident Summary →",
   "view_summary": "View Incident Summary →",
-  "approved_instruction": "Approved Instruction",
+  "protocol_instruction": "Protocol Instruction",
   "protocol_status": "Protocol Status",
   "step_label": "Step",
   "safety_warning": "Safety Warning",

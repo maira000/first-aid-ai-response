@@ -1,3 +1,4 @@
+
 {
   "app_title": "فرسٹ ایڈ اے آئی رسپانس",
   "app_subtitle": "محفوظ، پروٹوکول پر مبنی ہنگامی رہنمائی کا نظام",
@@ -43,7 +44,7 @@
   "continue_guidance": "مرحلہ وار ہدایات کی طرف بڑھیں →",
   "proceed_summary": "واقعے کے خلاصے کی طرف بڑھیں →",
   "view_summary": "واقعے کا خلاصہ دیکھیں →",
-  "approved_instruction": "منظور شدہ ہدایت",
+  "protocol_instruction": "پروٹوکول کی ہدایت",
   "protocol_status": "پروٹوکول کی حالت",
   "step_label": "مرحلہ",
   "safety_warning": "حفاظتی تنبیہ",

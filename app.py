@@ -683,7 +683,7 @@ def render_guidance_section(protocol: dict) -> None:
     warning_text = get_protocol_text(step_obj.get("warning"), lang)
 
     st.markdown(
-        f'<div class="royal-card"><h4 style="margin:0 0 0.4rem;color:#0B1F3A;">{get_text("approved_instruction", lang)}</h4><p style="margin:0;font-size:1.03rem;">{original_text}</p></div>',
+        f'<div class="royal-card"><h4 style="margin:0 0 0.4rem;color:#0B1F3A;">{get_text("protocol_instruction", lang)}</h4><p style="margin:0;font-size:1.03rem;">{original_text}</p></div>',
         unsafe_allow_html=True,
     )
     if warning_text:
