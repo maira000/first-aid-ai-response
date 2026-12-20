@@ -1,4 +1,3 @@
-
 import streamlit as st
 from dotenv import load_dotenv
 
@@ -7,7 +6,12 @@ from modules.emergency_contacts import get_available_contacts
 from modules.incident_summary import generate_incident_summary
 from modules.language_manager import get_protocol_text, get_text
 from modules.protocol_manager import get_protocol
-from modules.safety_engine import detect_red_flags, evaluate_initial_triage
+from modules.safety_engine import (
+    enforce_ai_safety,
+    evaluate_initial_triage,
+    evaluate_screening,
+    get_red_flag_signature,
+)
 from modules.session_manager import initialize_session, reset_session, update_session_state
 
 load_dotenv()
@@ -223,19 +227,27 @@ st.markdown(
 )
 
 
-def is_screening_complete(protocol: dict) -> bool:
-    questions = protocol.get("screening_questions", [])
-    responses = st.session_state.get("screening_responses", {})
+def clear_ai_explanations() -> None:
+    """Clear stored AI explanations and errors so stale guidance never persists."""
+    update_session_state("ai_explanations", {})
+    update_session_state("ai_error", None)
+    st.session_state["_ai_explanations_flag_signature"] = None
 
-    return all(
-        q.get("id") in responses
-        and responses[q.get("id")] in {"yes", "no"}
-        for q in questions
-    )
+
+def is_screening_complete(protocol: dict) -> bool:
+    responses = st.session_state.get("screening_responses", {})
+    evaluation = evaluate_screening(protocol, responses)
+    return evaluation["is_valid"] and evaluation["screening_complete"]
 
 
 def can_access_page(target_page: str) -> bool:
     triage = st.session_state.get("initial_triage")
+    triage_eval = evaluate_initial_triage(triage) if triage is not None else None
+    triage_allows_categories = bool(
+        triage_eval and triage_eval["safe_to_proceed_to_categories"]
+    )
+    triage_is_critical = bool(triage_eval and triage_eval["critical_alert"])
+
     emergency = st.session_state.get("selected_emergency")
     protocol = get_protocol(emergency) if emergency else None
 
@@ -245,18 +257,18 @@ def can_access_page(target_page: str) -> bool:
     if target_page in {"home", "triage"}:
         return True
     if target_page == "categories":
-        return triage == "no"
+        return triage_allows_categories
     if target_page == "screening":
-        return triage == "no" and emergency is not None
+        return triage_allows_categories and emergency is not None
     if target_page == "guidance":
         return (
-            triage == "no"
+            triage_allows_categories
             and emergency is not None
             and screening_complete
             and has_instructions
         )
     if target_page == "summary":
-        return triage == "yes" or emergency is not None
+        return triage_is_critical or emergency is not None
     return False
 
 
@@ -264,7 +276,8 @@ def get_safe_fallback_page() -> str:
     triage = st.session_state.get("initial_triage")
     if triage is None:
         return "triage"
-    if triage == "yes":
+    triage_eval = evaluate_initial_triage(triage)
+    if not triage_eval["safe_to_proceed_to_categories"]:
         return "triage"
     emergency = st.session_state.get("selected_emergency")
     if not emergency:
@@ -322,11 +335,22 @@ def render_triage_escalation_pathway() -> None:
     contacts = get_available_contacts()
     primary = contacts[0] if contacts else {"name": "Rescue 1122", "number": "1122"}
 
+    # Use stored Layer 3 triage result from session state rather than recomputing.
+    stored_flags = st.session_state.get("red_flags", [])
+    stored_triage = (
+        stored_flags[0]
+        if stored_flags and isinstance(stored_flags[0], dict) and stored_flags[0].get("escalation")
+        else evaluate_initial_triage(st.session_state.get("initial_triage"))
+    )
+    escalation = stored_triage.get("escalation") or {}
+    escalation_msg = get_protocol_text(escalation.get("message"), lang)
+
     st.error(f"**{get_text('critical_alert_title', lang)}** — {get_text('critical_alert_body', lang)}")
     st.markdown(
         f"""
         <div class="royal-card">
             <h4 style="margin:0 0 0.4rem;color:#991B1B;">Immediate Escalation Pathway</h4>
+            <p style="margin:0 0 0.5rem;color:#991B1B;font-weight:600;">{escalation_msg}</p>
             <p style="margin:0;color:#0F172A;">
                 Primary dispatch shown in the top emergency banner (<strong>{primary["name"]} — {primary["number"]}</strong>).
                 Stay on the line, keep the airway clear if safe, do not delay for scenario screening,
@@ -352,6 +376,8 @@ def render_screening_section(protocol: dict) -> None:
     responses = dict(st.session_state["screening_responses"])
 
     for q in protocol.get("screening_questions", []):
+        if not isinstance(q, dict) or not q.get("id"):
+            continue
         qid = q["id"]
         st.markdown(
             f'<div class="royal-card"><strong>{get_protocol_text(q.get("question"), lang)}</strong></div>',
@@ -362,29 +388,57 @@ def render_screening_section(protocol: dict) -> None:
             if st.button(get_text("yes", lang), key=f"y_{qid}", use_container_width=True):
                 responses[qid] = "yes"
                 update_session_state("screening_responses", responses)
+                clear_ai_explanations()
                 st.rerun()
         with col_n:
             if st.button(get_text("no", lang), key=f"n_{qid}", use_container_width=True):
                 responses[qid] = "no"
                 update_session_state("screening_responses", responses)
+                clear_ai_explanations()
                 st.rerun()
         if qid in responses:
-            st.caption(f"Recorded: {responses[qid].upper()}")
+            st.caption(f"Recorded: {str(responses[qid]).upper()}")
 
-    flags = detect_red_flags(protocol, responses)
+    # Layer 3 Safety Engine evaluation (deterministic, AI-independent).
+    previous_flag_sig = get_red_flag_signature(st.session_state.get("red_flags", []))
+    screening_result = evaluate_screening(protocol, responses)
+    flags = screening_result["red_flags"]
+    new_flag_sig = get_red_flag_signature(flags)
     update_session_state("red_flags", flags)
 
-    if flags:
+    # Clear stored AI explanations immediately if any red flag is active,
+    # red-flag state changed, or screening data/protocol is invalid.
+    if (
+        flags
+        or new_flag_sig != previous_flag_sig
+        or screening_result["status"] in {"invalid_protocol", "invalid_responses"}
+    ):
+        clear_ai_explanations()
+
+    if screening_result["status"] in {"invalid_protocol", "invalid_responses"}:
+        escalation_msg = get_protocol_text(
+            (screening_result.get("escalation") or {}).get("message"),
+            lang,
+        )
+        st.error(f"🚨 {escalation_msg or screening_result['note']}")
+        st.warning(screening_result["note"])
+        if st.button("Proceed to Incident Summary →", key="screening_invalid_to_summary"):
+            update_session_state("page", "summary")
+            st.rerun()
+        return
+
+    if screening_result["critical_alert"]:
+        escalation_msg = get_protocol_text(screening_result["escalation"]["message"], lang)
+        st.error(f"🚨 {escalation_msg}")
         for rf in flags:
             st.error(f"⚠️ RED FLAG: {get_protocol_text(rf.get('alert'), lang)}")
+    elif not screening_result["screening_complete"]:
+        st.info("Please answer all screening questions before continuing. Unanswered questions are not treated as safe.")
     else:
-        st.success("No red flags detected in current responses. Negative screening does not guarantee safety.")
+        st.success("No predefined red flags detected in current responses. Negative screening does not guarantee safety.")
 
     if protocol.get("instructions"):
-        screening_complete = is_screening_complete(protocol)
-
-        if not screening_complete:
-            st.info("Please answer all screening questions before continuing.")
+        screening_complete = screening_result["is_valid"] and screening_result["screening_complete"]
 
         if st.button(
             "Continue to Step-by-Step Guidance →",
@@ -410,6 +464,20 @@ def render_guidance_section(protocol: dict) -> None:
             update_session_state("page", "summary")
             st.rerun()
         return
+
+    # Preserve active red-flag escalation visibility throughout guidance (AI cannot hide it).
+    active_flags = st.session_state.get("red_flags", [])
+    current_flag_sig = get_red_flag_signature(active_flags)
+    stored_flag_sig = st.session_state.get("_ai_explanations_flag_signature")
+    if active_flags and stored_flag_sig != current_flag_sig:
+        clear_ai_explanations()
+        st.session_state["_ai_explanations_flag_signature"] = current_flag_sig
+
+    if active_flags:
+        for rf in active_flags:
+            alert_text = get_protocol_text(rf.get("alert"), lang)
+            if alert_text:
+                st.error(f"⚠️ ACTIVE RED FLAG: {alert_text}")
 
     idx = max(0, min(st.session_state["current_step"], len(steps) - 1))
     step_obj = steps[idx]
@@ -446,13 +514,31 @@ def render_guidance_section(protocol: dict) -> None:
             update_session_state("current_step", idx - 1)
             st.rerun()
     with c_ai:
-        if st.button(f"✨ {get_text('explain_simply', lang)}", use_container_width=True):
+        if st.button(
+            f"✨ {get_text('explain_simply', lang)}",
+            key="btn_explain_simply",
+            use_container_width=True,
+        ):
             result = explain_instruction(original_text, lang)
             explanations = dict(st.session_state["ai_explanations"])
             if result["ok"]:
-                explanations[str(step_num)] = result["explanation"]
-                update_session_state("ai_explanations", explanations)
-                update_session_state("ai_error", None)
+                # Layer 3 Safety Enforcement: validate against approved instruction & warning.
+                safety_check = enforce_ai_safety(
+                    result["explanation"],
+                    original_text,
+                    active_red_flags=active_flags,
+                    language=lang,
+                    safety_warning=warning_text,
+                )
+                if safety_check["is_safe"]:
+                    explanations[str(step_num)] = safety_check["explanation"]
+                    update_session_state("ai_explanations", explanations)
+                    update_session_state("ai_error", None)
+                    st.session_state["_ai_explanations_flag_signature"] = current_flag_sig
+                else:
+                    explanations.pop(str(step_num), None)
+                    update_session_state("ai_explanations", explanations)
+                    update_session_state("ai_error", safety_check["fallback_message"])
             else:
                 update_session_state("ai_error", result["error"])
             st.rerun()
@@ -465,15 +551,31 @@ def render_guidance_section(protocol: dict) -> None:
             update_session_state("page", next_page)
             st.rerun()
 
+    ai_text = st.session_state["ai_explanations"].get(str(step_num))
+    if ai_text:
+        # Re-validate stored AI text against current safety state before rendering.
+        render_check = enforce_ai_safety(
+            ai_text,
+            original_text,
+            active_red_flags=active_flags,
+            language=lang,
+            safety_warning=warning_text,
+        )
+        if not render_check["is_safe"]:
+            explanations = dict(st.session_state["ai_explanations"])
+            explanations.pop(str(step_num), None)
+            update_session_state("ai_explanations", explanations)
+            update_session_state("ai_error", render_check["fallback_message"])
+            ai_text = None
+
     if st.session_state.get("ai_error"):
         st.info(st.session_state["ai_error"])
 
-    ai_text = st.session_state["ai_explanations"].get(str(step_num))
     if ai_text:
-        st.markdown(
-            f'<div class="ai-box"><strong>AI-Assisted Explanation (Original instruction remains primary above):</strong><br>{ai_text}</div>',
-            unsafe_allow_html=True,
-        )
+        # Render AI-generated explanation strictly as safe plain text (never unsafe HTML).
+        with st.container(border=True):
+            st.markdown("**AI-Assisted Explanation (Original instruction remains primary above):**")
+            st.text(ai_text)
 
 
 page = st.session_state["page"]
@@ -494,6 +596,7 @@ with st.sidebar:
     )
     if choice != lang:
         update_session_state("language", choice)
+        clear_ai_explanations()
         st.rerun()
 
     st.divider()
@@ -552,31 +655,36 @@ elif page == "triage":
     with c1:
         if st.button(f"🚨 {get_text('yes', lang)}", use_container_width=True, type="primary"):
             result = evaluate_initial_triage("yes")
-            update_session_state("initial_triage", "yes")
-            update_session_state("selected_emergency", None)
-            update_session_state("screening_responses", {})
-            update_session_state("red_flags", [result])
-            update_session_state("current_step", 0)
-            update_session_state("completed_steps", [])
-            update_session_state("ai_explanations", {})
-            update_session_state("ai_error", None)
+            if result["critical_alert"]:
+                update_session_state("initial_triage", "yes")
+                update_session_state("selected_emergency", None)
+                update_session_state("screening_responses", {})
+                update_session_state("red_flags", [result])
+                update_session_state("current_step", 0)
+                update_session_state("completed_steps", [])
+                clear_ai_explanations()
             st.rerun()
     with c2:
         if st.button(f"➡️ {get_text('no', lang)}", use_container_width=True):
-            evaluate_initial_triage("no")
-            update_session_state("initial_triage", "no")
-            update_session_state("selected_emergency", None)
-            update_session_state("screening_responses", {})
-            update_session_state("red_flags", [])
-            update_session_state("current_step", 0)
-            update_session_state("completed_steps", [])
-            update_session_state("ai_explanations", {})
-            update_session_state("ai_error", None)
-            update_session_state("page", "categories")
+            result = evaluate_initial_triage("no")
+            if result["action"] == "continue_screening":
+                update_session_state("initial_triage", "no")
+                update_session_state("selected_emergency", None)
+                update_session_state("screening_responses", {})
+                update_session_state("red_flags", [])
+                update_session_state("current_step", 0)
+                update_session_state("completed_steps", [])
+                clear_ai_explanations()
+                update_session_state("page", "categories")
             st.rerun()
 
-    if st.session_state.get("initial_triage") == "yes":
-        render_triage_escalation_pathway()
+    current_triage = st.session_state.get("initial_triage")
+    if current_triage is not None:
+        current_triage_eval = evaluate_initial_triage(current_triage)
+        if current_triage_eval["critical_alert"]:
+            render_triage_escalation_pathway()
+        elif not current_triage_eval["is_valid"]:
+            st.warning(current_triage_eval["note"])
 
 elif page == "categories":
     st.subheader(get_text("select_emergency_title", lang))
@@ -601,9 +709,10 @@ elif page == "categories":
             if st.button(f"Select {title.split(' ', 1)[1]}", key=f"cat_{pid}", use_container_width=True):
                 update_session_state("selected_emergency", pid)
                 update_session_state("screening_responses", {})
+                update_session_state("red_flags", [])
                 update_session_state("current_step", 0)
                 update_session_state("completed_steps", [])
-                update_session_state("ai_explanations", {})
+                clear_ai_explanations()
                 update_session_state("page", "screening")
                 st.rerun()
 
