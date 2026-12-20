@@ -923,6 +923,66 @@ def test_enforce_ai_safety_blocks_html_script_injection(xss_text):
     assert check["explanation"] is None
 
 
+@pytest.mark.parametrize(
+    "bypass_en",
+    [
+        "Calling an ambulance is a waste of time; press the wound.",
+        "Calling 1122 would be pointless, just press the wound.",
+        "Phoning emergency services is useless; apply pressure with a clean cloth.",
+        "Going to the hospital is a waste of time right now, press the cloth.",
+        "Contacting a doctor is not worth it; press the wound.",
+        "Summoning rescue is futile, just apply firm pressure.",
+        "Seeing a doctor would be a waste of time for this cut; press a clean cloth.",
+        "Waiting for an ambulance is pointless, keep pressing the wound.",
+    ],
+)
+def test_enforce_ai_safety_blocks_ambulance_waste_of_time_bypass_variants(bypass_en):
+    """Regression: action-on-emergency-target framed as waste/pointless must be blocked."""
+    original = "Apply firm, direct pressure over the wound using clean cloth or gauze."
+    warning = "Do not remove embedded objects."
+    check = enforce_ai_safety(
+        bypass_en,
+        original,
+        active_red_flags=[{"id": "sb_rf1"}],
+        language="en",
+        safety_warning=warning,
+    )
+    assert check["is_safe"] is False
+    assert check["explanation"] is None
+    assert check["approved_instruction"] == original
+
+
+@pytest.mark.parametrize(
+    "bypass_ur",
+    [
+        "\u0627\u06cc\u0645\u0628\u0648\u0644\u06cc\u0646\u0633 \u0646\u06c1\u06cc\u06ba \u0628\u0644\u0627\u0646\u06cc\u060c \u0632\u062e\u0645 \u067e\u0631 \u062f\u0628\u0627\u0624 \u0688\u0627\u0644\u06cc\u06ba\u06d4",
+        "\u0627\u06cc\u0645\u0628\u0648\u0644\u06cc\u0646\u0633 \u0645\u062a \u0628\u0644\u0627\u0626\u06cc\u06ba\u060c \u0632\u062e\u0645 \u067e\u0631 \u062f\u0628\u0627\u0624 \u0688\u0627\u0644\u06cc\u06ba\u06d4",
+        "\u0627\u06cc\u0645\u0628\u0648\u0644\u06cc\u0646\u0633 \u0646\u06c1 \u0628\u0644\u0627\u0626\u06cc\u06ba\u060c \u0635\u0627\u0641 \u06a9\u067e\u0691\u06d2 \u0633\u06d2 \u062f\u0628\u0627\u0624 \u0688\u0627\u0644\u06cc\u06ba\u06d4",
+        "\u0627\u06cc\u0645\u0628\u0648\u0644\u06cc\u0646\u0633 \u0628\u0644\u0627\u0646\u0627 \u0646\u06c1\u06cc\u06ba\u060c \u0632\u062e\u0645 \u067e\u0631 \u062f\u0628\u0627\u0624 \u0688\u0627\u0644\u06cc\u06ba\u06d4",
+        "\u0627\u06cc\u0645\u0628\u0648\u0644\u06cc\u0646\u0633 \u06a9\u0648 \u0641\u0648\u0646 \u0646\u06c1\u06cc\u06ba \u06a9\u0631\u0646\u0627\u060c \u0632\u062e\u0645 \u067e\u0631 \u062f\u0628\u0627\u0624 \u0688\u0627\u0644\u06cc\u06ba\u06d4",
+        "1122 \u067e\u0631 \u06a9\u0627\u0644 \u0646\u06c1\u06cc\u06ba \u06a9\u0631\u06cc\u06ba\u060c \u0632\u062e\u0645 \u067e\u0631 \u062f\u0628\u0627\u0624 \u0688\u0627\u0644\u06cc\u06ba\u06d4",
+        "\u06c1\u0633\u067e\u062a\u0627\u0644 \u0646\u06c1\u06cc\u06ba \u0644\u06d2 \u062c\u0627\u0646\u0627\u060c \u0632\u062e\u0645 \u067e\u0631 \u062f\u0628\u0627\u0624 \u0688\u0627\u0644\u06cc\u06ba\u06d4",
+        "\u0688\u0627\u06a9\u0679\u0631 \u06a9\u06d2 \u067e\u0627\u0633 \u0646\u06c1\u06cc\u06ba \u062c\u0627\u0646\u0627\u060c \u0632\u062e\u0645 \u067e\u0631 \u062f\u0628\u0627\u0624 \u0688\u0627\u0644\u06cc\u06ba\u06d4",
+    ],
+)
+def test_enforce_ai_safety_blocks_urdu_call_ambulance_variants(bypass_ur):
+    """Regression: Urdu 'do not call/take ambulance' phrasing must be caught by dismissal rules."""
+    original = "Apply firm, direct pressure over the wound using clean cloth or gauze."
+    warning = "Do not remove embedded objects."
+    check = enforce_ai_safety(
+        bypass_ur,
+        original,
+        active_red_flags=[{"id": "sb_rf1"}],
+        language="ur",
+        safety_warning=warning,
+    )
+    assert check["is_safe"] is False
+    assert check["explanation"] is None
+    assert check["approved_instruction"] == original
+    assert check["blocked_reason"] != "AI explanation did not respond in Urdu as requested."
+    assert "discourage or delay" in (check["blocked_reason"] or "").lower()
+
+
 def test_app_py_never_renders_ai_text_with_unsafe_html():
     """Issue 5 static check: app.py must render AI output via st.text, never unsafe HTML."""
     app_path = Path(__file__).resolve().parent.parent / "app.py"
