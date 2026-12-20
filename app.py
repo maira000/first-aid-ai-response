@@ -1,3 +1,4 @@
+import html
 import os
 
 import streamlit as st
@@ -267,6 +268,12 @@ st.markdown(
         .contact-card:hover {{
             transform: translateY(-2px);
         }}
+        .contact-grid {{
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1rem;
+            align-items: stretch;
+        }}
         .contact-name {{
             font-size: 0.88rem;
             font-weight: 700;
@@ -490,24 +497,21 @@ def render_emergency_banner() -> None:
         st.error("Emergency contact configuration unavailable. Do not assume numbers.")
         return
 
-    cols = st.columns(min(len(contacts), 3))
-    for idx, service in enumerate(contacts[:3]):
-        with cols[idx]:
-            name = service["name"]
-            num = service["number"]
-            region = service.get(f"region_{lang}") or service.get("region", "")
-            note = service.get(f"availability_note_{lang}") or service.get("availability_note", "")
-            st.markdown(
-                f"""
-                <div class="contact-card">
-                    <div class="contact-name">🚑 {name}</div>
-                    <div class="contact-number"><a href="tel:{num}">📞 {num}</a></div>
-                    <div class="contact-meta"><strong>{get_text("region", lang)}:</strong> {region}</div>
-                    <div class="contact-meta">{note}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+    cards = []
+    for service in contacts[:3]:
+        name = html.escape(str(service["name"]))
+        num = html.escape(str(service["number"]))
+        region = html.escape(str(service.get(f"region_{lang}") or service.get("region", "")))
+        note = html.escape(str(service.get(f"availability_note_{lang}") or service.get("availability_note", "")))
+        cards.append(
+            '<div class="contact-card">'
+            f'<div class="contact-name">🚑 {name}</div>'
+            f'<div class="contact-number"><a href="tel:{num}">📞 {num}</a></div>'
+            f'<div class="contact-meta"><strong>{get_text("region", lang)}:</strong> {region}</div>'
+            f'<div class="contact-meta">{note}</div>'
+            '</div>'
+        )
+    st.markdown(f'<div class="contact-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
 
 
 def render_triage_escalation_pathway() -> None:
