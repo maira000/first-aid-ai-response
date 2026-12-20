@@ -232,11 +232,11 @@ st.markdown(
         .emergency-shell {{
             background: linear-gradient(135deg, #7F1D1D 0%, #B91C1C 55%, #991B1B 100%);
             border: 1px solid rgba(254, 240, 138, 0.45);
-            border-radius: 18px;
-            padding: 1.1rem 1.25rem;
+            border-radius: 14px;
+            padding: 0.55rem 1rem;
             color: #FFFFFF;
-            box-shadow: 0 12px 28px rgba(127, 29, 29, 0.24);
-            margin-bottom: 1.25rem;
+            box-shadow: 0 8px 20px rgba(127, 29, 29, 0.22);
+            margin-bottom: 0.5rem;
             animation: pulseGlow 2.8s infinite;
         }}
         .emergency-top {{
@@ -245,7 +245,7 @@ st.markdown(
             align-items: center;
             flex-wrap: wrap;
             gap: 0.5rem;
-            margin-bottom: 0.85rem;
+            margin-bottom: 0;
         }}
         .live-dot {{
             width: 9px;
