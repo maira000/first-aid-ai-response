@@ -1,3 +1,5 @@
+import os
+
 import streamlit as st
 from dotenv import load_dotenv
 
@@ -15,6 +17,9 @@ from modules.safety_engine import (
 from modules.session_manager import initialize_session, reset_session, update_session_state
 
 load_dotenv()
+
+# Developer-only data is controlled exclusively by the server-side environment variable.
+DEBUG_MODE = os.getenv("FIRST_AID_DEBUG", "").strip().lower() in {"1", "true", "yes"}
 
 st.set_page_config(
     page_title="First-Aid AI Response",
@@ -46,37 +51,181 @@ st.markdown(
         }}
 
         html, body, [class*="css"] {{
-            font-family: {"'Noto Nastaliq Urdu', 'Plus Jakarta Sans', sans-serif" if is_rtl else "'Plus Jakarta Sans', sans-serif"};
+            font-family: {"'Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'Plus Jakarta Sans', sans-serif" if is_rtl else "'Plus Jakarta Sans', sans-serif"};
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
+        }}
+
+        h1, h2, h3, h4, h5, h6,
+        [data-testid="stMarkdownContainer"] h1,
+        [data-testid="stMarkdownContainer"] h2,
+        [data-testid="stMarkdownContainer"] h3,
+        [data-testid="stMarkdownContainer"] h4 {{
+            font-family: inherit;
+            line-height: {"1.9" if is_rtl else "1.3"};
+            letter-spacing: {"normal" if is_rtl else "-0.01em"};
+        }}
+
+        [data-testid="stMainBlockContainer"] p,
+        [data-testid="stMainBlockContainer"] li,
+        [data-testid="stMainBlockContainer"] label {{
+            line-height: {"2.05" if is_rtl else "1.6"};
         }}
 
         .stApp {{
             background: radial-gradient(circle at top right, #E6FFFA 0%, #F8FAFC 42%, #EEF2FF 100%);
         }}
 
+        [data-testid="stHeader"] {{
+            background: transparent;
+        }}
+        [data-testid="stAppDeployButton"] {{
+            display: none;
+        }}
+
+        @media (max-width: 991px) {{
+            [data-testid="stHorizontalBlock"] {{
+                flex-wrap: wrap !important;
+            }}
+            [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{
+                flex: 1 1 100% !important;
+                width: 100% !important;
+                min-width: 100% !important;
+            }}
+        }}
+
+        .stButton > button {{
+            border-radius: 12px;
+            border: 1.5px solid #CBD5E1;
+            background: #FFFFFF;
+            color: #0B1F3A;
+            font-weight: 600;
+            transition: all 0.18s ease;
+            box-shadow: 0 2px 6px rgba(11, 31, 58, 0.05);
+        }}
+        .stButton > button:hover {{
+            border-color: #0F766E;
+            color: #0F766E;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(15, 118, 110, 0.16);
+        }}
+        .stButton > button[kind="primary"] {{
+            background: linear-gradient(135deg, #0F766E 0%, #0B5F59 100%);
+            border: 1px solid transparent;
+            color: #FFFFFF;
+            box-shadow: 0 6px 16px rgba(15, 118, 110, 0.28);
+        }}
+        .stButton > button[kind="primary"]:hover {{
+            color: #FFFFFF;
+            filter: brightness(1.08);
+        }}
+        .stButton > button:disabled {{
+            opacity: 0.45;
+            box-shadow: none;
+            transform: none;
+        }}
+
+        [data-testid="stMetric"] {{
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-top: 4px solid #0F766E;
+            border-radius: 14px;
+            padding: 0.9rem 1.1rem;
+            box-shadow: 0 8px 20px rgba(11, 31, 58, 0.07);
+            margin-bottom: 0.75rem;
+        }}
+        [data-testid="stMetricLabel"] {{
+            color: #475569 !important;
+            font-weight: 600;
+        }}
+        [data-testid="stMetricValue"] {{
+            color: #0B1F3A !important;
+            font-weight: 800;
+            font-size: 1.4rem;
+            line-height: 1.25;
+        }}
+        [data-testid="stMetricValue"] > div {{
+            white-space: normal;
+            overflow: visible;
+            text-overflow: clip;
+            overflow-wrap: anywhere;
+        }}
+
+        [data-testid="stAlert"] {{
+            border-radius: 12px;
+            border: 1px solid rgba(11, 31, 58, 0.08);
+        }}
+
+        [data-testid="stExpander"] {{
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 12px;
+            overflow: hidden;
+        }}
+        [data-testid="stExpander"] summary {{
+            color: #0B1F3A;
+            font-weight: 600;
+        }}
+
+        [data-testid="stCheckbox"] label p,
+        [data-testid="stRadio"] label p {{
+            color: #0F172A;
+            font-weight: 500;
+        }}
+
         [data-testid="stSidebar"] {{
             background: linear-gradient(180deg, #07152B 0%, #0B1F3A 60%, #0F3B4C 100%);
             border-right: 1px solid rgba(197, 155, 39, 0.35);
+            direction: {"rtl" if is_rtl else "ltr"};
         }}
         [data-testid="stSidebar"] * {{
             color: #F1F5F9 !important;
         }}
         [data-testid="stSidebar"] .stButton > button {{
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
             border-radius: 10px;
             transition: all 0.2s ease;
+            justify-content: flex-start;
+            padding-left: 1rem;
         }}
         [data-testid="stSidebar"] .stButton > button:hover {{
-            background: rgba(15, 118, 110, 0.45);
-            border-color: #FDE68A;
+            background: rgba(94, 234, 212, 0.14);
+            border-color: #5EEAD4;
             transform: translateX(2px);
+        }}
+        [data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+            background: linear-gradient(90deg, rgba(197, 155, 39, 0.32) 0%, rgba(197, 155, 39, 0.12) 100%);
+            border: 1px solid rgba(253, 230, 138, 0.75);
+            box-shadow: inset 3px 0 0 #FDE68A;
+            font-weight: 700;
+        }}
+        [data-testid="stSidebar"] .stButton > button:disabled {{
+            opacity: 0.4;
         }}
 
         .main .block-container {{
+            animation: fadeSlideUp 0.32s ease-out;
+        }}
+        [data-testid="stMainBlockContainer"] {{
             direction: {"rtl" if is_rtl else "ltr"};
             text-align: {"right" if is_rtl else "left"};
-            animation: fadeSlideUp 0.32s ease-out;
             padding-top: 1.2rem;
+        }}
+        [data-testid="stMainBlockContainer"] pre,
+        [data-testid="stMainBlockContainer"] code {{
+            direction: ltr;
+            text-align: left;
+        }}
+
+        h1, h2, h3, h4, h5, h6 {{
+            font-family: inherit;
+        }}
+        [data-testid="stSidebar"] {{
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }}
+        .contact-card, [data-testid="stMetric"], pre, code {{
+            font-family: 'Plus Jakarta Sans', sans-serif;
         }}
 
         .emergency-shell {{
@@ -124,6 +273,7 @@ st.markdown(
             color: #0B1F3A;
             text-transform: uppercase;
             letter-spacing: 0.03em;
+            unicode-bidi: plaintext;
         }}
         .contact-number {{
             font-size: 1.55rem;
@@ -131,6 +281,7 @@ st.markdown(
             color: #B91C1C;
             line-height: 1.2;
             margin: 0.2rem 0;
+            unicode-bidi: plaintext;
         }}
         .contact-number a {{
             color: #B91C1C;
@@ -208,6 +359,22 @@ st.markdown(
             border-radius: 14px;
             padding: 1rem 1.15rem;
             margin-bottom: 0.75rem;
+            color: #0F172A;
+            box-shadow: 0 6px 16px rgba(11, 31, 58, 0.06);
+        }}
+        .summary-row {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+            align-items: baseline;
+            padding: 0.15rem 0;
+        }}
+        .summary-label {{
+            font-weight: 700;
+            color: #0B1F3A;
+        }}
+        .summary-value {{
+            color: #0F172A;
         }}
 
         .disclaimer-box {{
@@ -232,6 +399,18 @@ def clear_ai_explanations() -> None:
     update_session_state("ai_explanations", {})
     update_session_state("ai_error", None)
     st.session_state["_ai_explanations_flag_signature"] = None
+
+
+def friendly_protocol_status(status: str | None, language: str) -> str:
+    """Map internal protocol status codes to user-facing localized labels."""
+    key = {
+        "PLACEHOLDER_PENDING_CLINICAL_REVIEW": "status_pending_review",
+        "UNKNOWN": "status_unknown",
+        "UNVERIFIED": "status_unknown",
+    }.get(str(status or "").upper())
+    if key:
+        return get_text(key, language)
+    return str(status) if status else get_text("status_unknown", language)
 
 
 def is_screening_complete(protocol: dict) -> bool:
@@ -316,14 +495,14 @@ def render_emergency_banner() -> None:
         with cols[idx]:
             name = service["name"]
             num = service["number"]
-            region = service.get("region", "")
-            note = service.get("availability_note", "")
+            region = service.get(f"region_{lang}") or service.get("region", "")
+            note = service.get(f"availability_note_{lang}") or service.get("availability_note", "")
             st.markdown(
                 f"""
                 <div class="contact-card">
                     <div class="contact-name">🚑 {name}</div>
                     <div class="contact-number"><a href="tel:{num}">📞 {num}</a></div>
-                    <div class="contact-meta"><strong>Region:</strong> {region}</div>
+                    <div class="contact-meta"><strong>{get_text("region", lang)}:</strong> {region}</div>
                     <div class="contact-meta">{note}</div>
                 </div>
                 """,
@@ -346,23 +525,24 @@ def render_triage_escalation_pathway() -> None:
     escalation_msg = get_protocol_text(escalation.get("message"), lang)
 
     st.error(f"**{get_text('critical_alert_title', lang)}** — {get_text('critical_alert_body', lang)}")
+    escalation_body = (
+        get_text("escalation_body", lang)
+        .replace("{name}", str(primary["name"]))
+        .replace("{number}", str(primary["number"]))
+    )
     st.markdown(
         f"""
         <div class="royal-card">
-            <h4 style="margin:0 0 0.4rem;color:#991B1B;">Immediate Escalation Pathway</h4>
+            <h4 style="margin:0 0 0.4rem;color:#991B1B;">{get_text("escalation_title", lang)}</h4>
             <p style="margin:0 0 0.5rem;color:#991B1B;font-weight:600;">{escalation_msg}</p>
-            <p style="margin:0;color:#0F172A;">
-                Primary dispatch shown in the top emergency banner (<strong>{primary["name"]} — {primary["number"]}</strong>).
-                Stay on the line, keep the airway clear if safe, do not delay for scenario screening,
-                and follow certified CPR/resuscitation instructions from your responder.
-            </p>
+            <p style="margin:0;color:#0F172A;">{escalation_body}</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
     c_sum, c_rst = st.columns(2)
     with c_sum:
-        if st.button("Proceed to Incident Summary →", key="triage_to_summary", type="primary", use_container_width=True):
+        if st.button(get_text("proceed_summary", lang), key="triage_to_summary", type="primary", use_container_width=True):
             update_session_state("page", "summary")
             st.rerun()
     with c_rst:
@@ -385,19 +565,29 @@ def render_screening_section(protocol: dict) -> None:
         )
         col_y, col_n = st.columns(2)
         with col_y:
-            if st.button(get_text("yes", lang), key=f"y_{qid}", use_container_width=True):
+            if st.button(
+                get_text("yes", lang),
+                key=f"y_{qid}",
+                use_container_width=True,
+                type="primary" if responses.get(qid) == "yes" else "secondary",
+            ):
                 responses[qid] = "yes"
                 update_session_state("screening_responses", responses)
                 clear_ai_explanations()
                 st.rerun()
         with col_n:
-            if st.button(get_text("no", lang), key=f"n_{qid}", use_container_width=True):
+            if st.button(
+                get_text("no", lang),
+                key=f"n_{qid}",
+                use_container_width=True,
+                type="primary" if responses.get(qid) == "no" else "secondary",
+            ):
                 responses[qid] = "no"
                 update_session_state("screening_responses", responses)
                 clear_ai_explanations()
                 st.rerun()
         if qid in responses:
-            st.caption(f"Recorded: {str(responses[qid]).upper()}")
+            st.caption(f"{get_text('recorded', lang)}: {get_text(str(responses[qid]), lang)}")
 
     # Layer 3 Safety Engine evaluation (deterministic, AI-independent).
     previous_flag_sig = get_red_flag_signature(st.session_state.get("red_flags", []))
@@ -422,7 +612,7 @@ def render_screening_section(protocol: dict) -> None:
         )
         st.error(f"🚨 {escalation_msg or screening_result['note']}")
         st.warning(screening_result["note"])
-        if st.button("Proceed to Incident Summary →", key="screening_invalid_to_summary"):
+        if st.button(get_text("proceed_summary", lang), key="screening_invalid_to_summary"):
             update_session_state("page", "summary")
             st.rerun()
         return
@@ -431,17 +621,17 @@ def render_screening_section(protocol: dict) -> None:
         escalation_msg = get_protocol_text(screening_result["escalation"]["message"], lang)
         st.error(f"🚨 {escalation_msg}")
         for rf in flags:
-            st.error(f"⚠️ RED FLAG: {get_protocol_text(rf.get('alert'), lang)}")
+            st.error(f"⚠️ {get_text('red_flag_prefix', lang)}: {get_protocol_text(rf.get('alert'), lang)}")
     elif not screening_result["screening_complete"]:
-        st.info("Please answer all screening questions before continuing. Unanswered questions are not treated as safe.")
+        st.info(get_text("unanswered_hint", lang))
     else:
-        st.success("No predefined red flags detected in current responses. Negative screening does not guarantee safety.")
+        st.success(get_text("negative_screening_note", lang))
 
     if protocol.get("instructions"):
         screening_complete = screening_result["is_valid"] and screening_result["screening_complete"]
 
         if st.button(
-            "Continue to Step-by-Step Guidance →",
+            get_text("continue_guidance", lang),
             key="screening_to_guidance",
             type="primary",
             disabled=not screening_complete,
@@ -450,8 +640,8 @@ def render_screening_section(protocol: dict) -> None:
             update_session_state("page", "guidance")
             st.rerun()
     else:
-        st.warning("No approved instruction steps are available for this protocol yet. Escalate to emergency services.")
-        if st.button("Proceed to Incident Summary →", key="screening_empty_to_summary"):
+        st.warning(get_text("no_steps_warning", lang))
+        if st.button(get_text("proceed_summary", lang), key="screening_empty_to_summary"):
             update_session_state("page", "summary")
             st.rerun()
 
@@ -459,8 +649,8 @@ def render_screening_section(protocol: dict) -> None:
 def render_guidance_section(protocol: dict) -> None:
     steps = protocol.get("instructions", [])
     if not steps:
-        st.warning("No approved instruction steps are available for this protocol. Please contact emergency services.")
-        if st.button("View Incident Summary →", key="guidance_empty_summary"):
+        st.warning(get_text("no_steps_warning", lang))
+        if st.button(get_text("view_summary", lang), key="guidance_empty_summary"):
             update_session_state("page", "summary")
             st.rerun()
         return
@@ -477,24 +667,27 @@ def render_guidance_section(protocol: dict) -> None:
         for rf in active_flags:
             alert_text = get_protocol_text(rf.get("alert"), lang)
             if alert_text:
-                st.error(f"⚠️ ACTIVE RED FLAG: {alert_text}")
+                st.error(f"⚠️ {get_text('active_red_flag', lang)}: {alert_text}")
 
     idx = max(0, min(st.session_state["current_step"], len(steps) - 1))
     step_obj = steps[idx]
     step_num = step_obj.get("step", idx + 1)
 
     st.subheader(f"{get_text('guidance_title', lang)} — {get_protocol_text(protocol.get('emergency_name'), lang)}")
-    st.caption(f"Protocol Status: {protocol.get('status', 'UNVERIFIED')} | Step {idx + 1} of {len(steps)}")
+    st.caption(
+        f"{get_text('protocol_status', lang)}: {friendly_protocol_status(protocol.get('status'), lang)}"
+        f" | {get_text('step_label', lang)} {idx + 1}/{len(steps)}"
+    )
 
     original_text = get_protocol_text(step_obj.get("text"), lang)
     warning_text = get_protocol_text(step_obj.get("warning"), lang)
 
     st.markdown(
-        f'<div class="royal-card"><h4 style="margin:0 0 0.4rem;color:#0B1F3A;">Approved Instruction</h4><p style="margin:0;font-size:1.03rem;">{original_text}</p></div>',
+        f'<div class="royal-card"><h4 style="margin:0 0 0.4rem;color:#0B1F3A;">{get_text("protocol_instruction", lang)}</h4><p style="margin:0;font-size:1.03rem;">{original_text}</p></div>',
         unsafe_allow_html=True,
     )
     if warning_text:
-        st.warning(f"Safety Warning: {warning_text}")
+        st.warning(f"{get_text('safety_warning', lang)}: {warning_text}")
 
     completed = set(st.session_state["completed_steps"])
     confirmed = st.checkbox(
@@ -543,7 +736,7 @@ def render_guidance_section(protocol: dict) -> None:
                 update_session_state("ai_error", result["error"])
             st.rerun()
     with c_next:
-        next_label = f"{get_text('next', lang)} ➡️" if idx < len(steps) - 1 else "View Incident Summary →"
+        next_label = f"{get_text('next', lang)} ➡️" if idx < len(steps) - 1 else get_text("view_summary", lang)
         next_page = "guidance" if idx < len(steps) - 1 else "summary"
         next_step = idx + 1 if idx < len(steps) - 1 else idx
         if st.button(next_label, key=f"next_step_{idx}", type="primary", use_container_width=True):
@@ -574,19 +767,19 @@ def render_guidance_section(protocol: dict) -> None:
     if ai_text:
         # Render AI-generated explanation strictly as safe plain text (never unsafe HTML).
         with st.container(border=True):
-            st.markdown("**AI-Assisted Explanation (Original instruction remains primary above):**")
+            st.markdown(f"**{get_text('ai_explanation_header', lang)}**")
             st.text(ai_text)
 
 
 page = st.session_state["page"]
 if not can_access_page(page):
-    st.warning("Complete the required triage and screening steps in order before opening this screen.")
+    st.warning(get_text("access_blocked", lang))
     page = get_safe_fallback_page()
     update_session_state("page", page)
 
 with st.sidebar:
     st.markdown("### 🩺 First-Aid AI")
-    st.caption("Protocol-First • Safety-Second")
+    st.caption(get_text("tagline", lang))
     choice = st.radio(
         "Language / زبان",
         options=["en", "ur"],
@@ -601,17 +794,23 @@ with st.sidebar:
 
     st.divider()
     nav_items = [
-        ("home", "🏠 Homepage"),
-        ("triage", "⚡ Initial Triage"),
-        ("categories", "🗂️ Categories"),
-        ("screening", "📋 Screening"),
-        ("guidance", "📖 Guidance"),
-        ("summary", "📄 Summary"),
+        ("home", f"🏠 {get_text('nav_home', lang)}"),
+        ("triage", f"⚡ {get_text('nav_triage', lang)}"),
+        ("categories", f"🗂️ {get_text('nav_categories', lang)}"),
+        ("screening", f"📋 {get_text('nav_screening', lang)}"),
+        ("guidance", f"📖 {get_text('nav_guidance', lang)}"),
+        ("summary", f"📄 {get_text('nav_summary', lang)}"),
     ]
     for page_key, label in nav_items:
         unlocked = can_access_page(page_key)
         btn_label = label if unlocked else f"🔒 {label.split(' ', 1)[1]}"
-        if st.button(btn_label, use_container_width=True, disabled=not unlocked, key=f"nav_{page_key}"):
+        if st.button(
+            btn_label,
+            use_container_width=True,
+            disabled=not unlocked,
+            key=f"nav_{page_key}",
+            type="primary" if page_key == page else "secondary",
+        ):
             update_session_state("page", page_key)
             st.rerun()
 
@@ -688,11 +887,11 @@ elif page == "triage":
 
 elif page == "categories":
     st.subheader(get_text("select_emergency_title", lang))
-    st.caption("Placeholders shown until verified clinical protocols are finalized by your team.")
+    st.caption(get_text("category_caption", lang))
     categories = [
-        ("severe_bleeding", "🩸 Severe Bleeding", "Direct pressure, red-flag checks & escalation."),
-        ("burns_scalds", "🔥 Burns & Scalds", "Thermal/chemical screening & cooling guidance."),
-        ("choking", "🫁 Choking", "Airway obstruction screening & escalation."),
+        ("severe_bleeding", f"🩸 {get_text('cat_bleeding_title', lang)}", get_text("cat_bleeding_desc", lang)),
+        ("burns_scalds", f"🔥 {get_text('cat_burns_title', lang)}", get_text("cat_burns_desc", lang)),
+        ("choking", f"🫁 {get_text('cat_choking_title', lang)}", get_text("cat_choking_desc", lang)),
     ]
     cols = st.columns(3)
     for idx, (pid, title, desc) in enumerate(categories):
@@ -706,7 +905,7 @@ elif page == "categories":
                 """,
                 unsafe_allow_html=True,
             )
-            if st.button(f"Select {title.split(' ', 1)[1]}", key=f"cat_{pid}", use_container_width=True):
+            if st.button(f"{get_text('select', lang)} {title.split(' ', 1)[1]}", key=f"cat_{pid}", use_container_width=True):
                 update_session_state("selected_emergency", pid)
                 update_session_state("screening_responses", {})
                 update_session_state("red_flags", [])
@@ -720,7 +919,7 @@ elif page == "screening":
     pid = st.session_state.get("selected_emergency")
     protocol = get_protocol(pid) if pid else None
     if not protocol:
-        st.error("Protocol file missing or invalid.")
+        st.error(get_text("protocol_missing", lang))
     else:
         render_screening_section(protocol)
 
@@ -728,8 +927,8 @@ elif page == "guidance":
     pid = st.session_state.get("selected_emergency")
     protocol = get_protocol(pid) if pid else None
     if not protocol:
-        st.warning("No approved instruction steps are available for this protocol. Please contact emergency services.")
-        if st.button("View Incident Summary →", key="guidance_missing_protocol_summary"):
+        st.warning(get_text("no_steps_warning", lang))
+        if st.button(get_text("view_summary", lang), key="guidance_missing_protocol_summary"):
             update_session_state("page", "summary")
             st.rerun()
     else:
@@ -740,22 +939,29 @@ elif page == "summary":
     pid = st.session_state.get("selected_emergency")
     protocol = get_protocol(pid) if pid else None
     summary = generate_incident_summary(st.session_state, protocol)
+    category_label = (
+        get_protocol_text(protocol.get("emergency_name"), lang)
+        if protocol
+        else get_text("not_available", lang)
+    )
 
     c1, c2, c3 = st.columns(3)
-    c1.metric("Emergency Category", str(summary["emergency_category"] or "N/A"))
-    c2.metric("Red Flags Detected", summary["red_flags_detected"])
-    c3.metric("Confirmed Steps", len(summary["completed_steps_confirmed"]))
+    c1.metric(get_text("metric_category", lang), category_label)
+    c2.metric(get_text("metric_red_flags", lang), summary["red_flags_detected"])
+    c3.metric(get_text("metric_confirmed_steps", lang), len(summary["completed_steps_confirmed"]))
 
     st.markdown(
         f"""
         <div class="summary-tile">
-            <strong>Timestamp (UTC):</strong> {summary["generated_at_utc"]}<br>
-            <strong>Initial Triage:</strong> {summary["initial_triage"] or "Not answered"}<br>
-            <strong>Protocol Status:</strong> {summary["protocol_status"]}<br>
-            <strong>Completed Steps:</strong> {summary["completed_steps_confirmed"]}
+            <div class="summary-row"><span class="summary-label">{get_text("timestamp_utc", lang)}</span><span class="summary-value" dir="ltr">{summary["generated_at_utc"]}</span></div>
+            <div class="summary-row"><span class="summary-label">{get_text("initial_triage_label", lang)}</span><span class="summary-value">{get_text(str(summary["initial_triage"]), lang) if summary["initial_triage"] else get_text("not_answered", lang)}</span></div>
+            <div class="summary-row"><span class="summary-label">{get_text("protocol_status", lang)}</span><span class="summary-value">{friendly_protocol_status(summary["protocol_status"], lang)}</span></div>
+            <div class="summary-row"><span class="summary-label">{get_text("completed_steps", lang)}</span><span class="summary-value" dir="ltr">{summary["completed_steps_confirmed"]}</span></div>
         </div>
         """,
         unsafe_allow_html=True,
     )
-    with st.expander("Raw JSON Payload"):
-        st.json(summary)
+    if DEBUG_MODE:
+        st.caption(get_text("debug_data_caption", lang))
+        with st.expander(get_text("raw_json", lang)):
+            st.json(summary)
