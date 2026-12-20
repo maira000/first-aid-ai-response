@@ -211,7 +211,7 @@ st.markdown(
         [data-testid="stMainBlockContainer"] {{
             direction: {"rtl" if is_rtl else "ltr"};
             text-align: {"right" if is_rtl else "left"};
-            padding-top: 1.2rem;
+            padding-top: 4rem;
         }}
         [data-testid="stMainBlockContainer"] pre,
         [data-testid="stMainBlockContainer"] code {{
