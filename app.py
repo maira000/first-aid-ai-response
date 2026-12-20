@@ -273,6 +273,7 @@ st.markdown(
             grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
             gap: 1rem;
             align-items: stretch;
+            margin-bottom: 1rem;
         }}
         .contact-name {{
             font-size: 0.88rem;
