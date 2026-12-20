@@ -1,7 +1,10 @@
 {
   "protocol_id": "choking",
   "status": "PLACEHOLDER_PENDING_CLINICAL_REVIEW",
-  "emergency_name": { "en": "Choking", "ur": "دم گھٹنا / گلے میں کچھ پھنسنا" },
+  "emergency_name": {
+    "en": "Choking",
+    "ur": "دم گھٹنا / گلے میں کچھ پھنسنا"
+  },
   "description": {
     "en": "Placeholder protocol structure. Not clinical guidance. Replace with Choking steps reviewed by a qualified medical professional before public release.",
     "ur": "عارضی پروٹوکول ڈھانچہ۔ یہ طبی رہنمائی نہیں ہے۔ عوامی اجرا سے قبل اس کی جگہ کسی اہل طبی ماہر کی جانب سے جائزہ شدہ دم گھٹنے کی ہدایات شامل کریں۔"
@@ -30,7 +33,7 @@
       "step": 1,
       "text": {
         "en": "[PLACEHOLDER] Encourage coughing if mild; follow verified back blows/abdominal thrusts guidance.",
-        "ur": "[عارضی] اگر ہلکی صورت ہے تو کھانسنے کی ترغیب دیں؛ پیٹھ پر تھپکیوں اور پیٹ پر دباؤ کی منظور شدہ ہدایات پر عمل کریں۔"
+        "ur": "[عارضی] اگر ہلکی صورت ہے تو کھانسنے کی ترغیب دیں؛ پیٹھ پر تھپکیوں اور پیٹ پر دباؤ کی مستند ہدایات پر عمل کریں۔"
       },
       "warning": {
         "en": "Use age-appropriate care for infants.",
