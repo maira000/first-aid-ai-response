@@ -18,11 +18,8 @@ from modules.session_manager import initialize_session, reset_session, update_se
 
 load_dotenv()
 
-# Developer-only data (e.g. the raw JSON payload) is hidden unless explicitly enabled.
-DEBUG_MODE = (
-    os.getenv("FIRST_AID_DEBUG", "").strip().lower() in {"1", "true", "yes"}
-    or st.query_params.get("debug") == "1"
-)
+# Developer-only data is controlled exclusively by the server-side environment variable.
+DEBUG_MODE = os.getenv("FIRST_AID_DEBUG", "").strip().lower() in {"1", "true", "yes"}
 
 st.set_page_config(
     page_title="First-Aid AI Response",
