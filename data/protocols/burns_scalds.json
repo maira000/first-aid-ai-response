@@ -3,8 +3,8 @@
   "status": "PLACEHOLDER_PENDING_CLINICAL_REVIEW",
   "emergency_name": { "en": "Burns & Scalds", "ur": "جلنے اور جھلسنے کے زخم" },
   "description": {
-    "en": "Placeholder protocol structure. Replace with medically reviewed Burns & Scalds steps before public release.",
-    "ur": "عارضی پروٹوکول ڈھانچہ۔ حتمی اجرا سے قبل طبی طور پر منظور شدہ ہدایات شامل کریں۔"
+    "en": "Placeholder protocol structure. Not clinical guidance. Replace with Burns & Scalds steps reviewed by a qualified medical professional before public release.",
+    "ur": "عارضی پروٹوکول ڈھانچہ۔ یہ طبی رہنمائی نہیں ہے۔ عوامی اجرا سے قبل اس کی جگہ کسی اہل طبی ماہر کی جانب سے جائزہ شدہ جلنے اور جھلسنے کی ہدایات شامل کریں۔"
   },
   "screening_questions": [
     {
@@ -29,8 +29,8 @@
     {
       "step": 1,
       "text": {
-        "en": "[PLACEHOLDER] Remove the person from the heat source safely and cool with cool running water.",
-        "ur": "[عارضی] متاثرہ شخص کو محفوظ مقام پر لے جائیں اور ٹھنڈے بہتے پانی سے ٹھنڈا کریں۔"
+        "en": "[PLACEHOLDER – not clinical guidance] Remove the person from the heat source safely and cool with cool running water.",
+        "ur": "[عارضی – طبی رہنمائی نہیں] متاثرہ شخص کو حرارت کے منبع سے محفوظ طریقے سے دور ہٹائیں اور ٹھنڈے بہتے پانی سے ٹھنڈا کریں۔"
       },
       "warning": {
         "en": "Do not apply ice, butter, or toothpaste.",
