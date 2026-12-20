@@ -1,5 +1,10 @@
+import logging
 import os
 from groq import Groq
+
+logger = logging.getLogger(__name__)
+
+MODEL_NAME = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 SYSTEM_PROMPT = """You are an explanation assistant for a first-aid guidance application.
 Your task is to simplify an existing, approved first-aid instruction.
@@ -37,7 +42,7 @@ def explain_instruction(instruction: str, language: str = "en") -> dict:
     try:
         client = Groq(api_key=api_key)
         response = client.chat.completions.create(
-            model="llama-3.1-8b-instant",
+            model=MODEL_NAME,
             temperature=0.2,
             max_tokens=220,
             messages=[
@@ -54,6 +59,7 @@ def explain_instruction(instruction: str, language: str = "en") -> dict:
             }
         return {"ok": True, "explanation": content, "error": None}
     except Exception:
+        logger.exception("Groq explanation request failed")
         return {
             "ok": False,
             "explanation": None,

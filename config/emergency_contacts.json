@@ -8,8 +8,10 @@
       "number": "1122",
       "priority": 1,
       "region": "Punjab, Sindh (SEHS), AJ&K & participating districts",
+      "region_ur": "پنجاب، سندھ (SEHS)، آزاد جموں و کشمیر اور شراکت دار اضلاع",
       "enabled": true,
       "availability_note": "Verify local district coverage before deployment",
+      "availability_note_ur": "تعیناتی سے قبل مقامی ضلعی دستیابی کی تصدیق کریں",
       "source_url": "",
       "last_verified": "2026-12-19"
     },
@@ -19,8 +21,10 @@
       "number": "115",
       "priority": 2,
       "region": "Major cities and regions across Pakistan",
+      "region_ur": "پاکستان بھر کے بڑے شہر اور علاقے",
       "enabled": true,
       "availability_note": "Availability varies by city/district",
+      "availability_note_ur": "شہر/ضلع کے لحاظ سے دستیابی مختلف ہو سکتی ہے",
       "source_url": "",
       "last_verified": "2026-12-19"
     },
@@ -30,8 +34,10 @@
       "number": "1020",
       "priority": 3,
       "region": "Karachi and selected Sindh regions",
+      "region_ur": "کراچی اور سندھ کے منتخب علاقے",
       "enabled": true,
       "availability_note": "Not nationwide; verify regional coverage",
+      "availability_note_ur": "ملک گیر نہیں؛ علاقائی دستیابی کی تصدیق کریں",
       "source_url": "",
       "last_verified": "2026-12-19"
     }

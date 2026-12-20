@@ -9,6 +9,28 @@
 
 ---
 
+## Contents
+
+- [What it does](#what-it-does)
+- [Supported scenarios](#supported-scenarios)
+- [How it works](#how-it-works)
+- [Project structure](#project-structure)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Using the app](#using-the-app)
+- [Language support and RTL layout](#language-support-and-rtl-layout)
+- [Testing](#testing)
+- [Troubleshooting](#troubleshooting)
+- [Emergency contacts](#emergency-contacts)
+- [Contributing](#contributing)
+- [Disclaimer](#disclaimer)
+- [Privacy](#privacy)
+- [Regulatory status](#regulatory-status)
+- [Licence](#licence)
+- [References](#references)
+
+---
+
 ## What it does
 
 First-Aid AI Response gives a person helping at an emergency simple, step-by-step first-aid information while professional help is being contacted or is on its way.
@@ -39,20 +61,60 @@ It does not diagnose, prescribe or recommend medicines, decide that professional
 
 | Part | Role |
 |---|---|
-| Streamlit interface | Shows questions, alerts and guidance |
+| Streamlit interface (`app.py`) | Shows questions, alerts and guidance |
 | Safety engine (`modules/safety_engine.py`) | Applies the screening rules and decides when to escalate. Blank, invalid or missing answers are never treated as "safe" |
 | Protocol files (`data/protocols/*.json`) | Pre-written questions and instructions for each scenario |
+| Translations (`data/translations/*.json`) | English and Urdu interface text |
+| Emergency contacts (`config/emergency_contacts.json`) | Dispatch numbers, regions and availability notes |
 | Groq API (optional) | Rewrites protocol text in plainer language |
 
 **Technology:** Python, Streamlit, JSON, Pytest, optional Groq API.
 
+**Design principles:**
+
+1. **Protocol-first** – instructions come from reviewed protocol files, never from the AI.
+2. **Safety-second** – deterministic rules run before and after any AI output.
+3. **AI as explainer only** – AI output is validated against the approved instruction and discarded on any mismatch.
+4. **Fail closed** – missing answers, invalid protocols or AI failures never downgrade an alert.
+
+## Project structure
+
+```
+first-aid-ai-response/
+├── app.py                        # Streamlit UI: pages, layout, styles
+├── requirements.txt
+├── .env.example                  # Template for local configuration
+├── .streamlit/
+│   └── config.toml               # Theme (colours, fonts)
+├── config/
+│   └── emergency_contacts.json   # Dispatch numbers, regions, availability
+├── data/
+│   ├── protocols/                # Per-scenario question and instruction files
+│   │   ├── severe_bleeding.json
+│   │   ├── burns_scalds.json
+│   │   └── choking.json
+│   └── translations/
+│       ├── en.json               # English interface strings
+│       └── ur.json               # Urdu interface strings
+├── modules/
+│   ├── safety_engine.py          # Triage, screening and AI-safety rules
+│   ├── protocol_manager.py       # Loads and validates protocol files
+│   ├── language_manager.py       # Translation helpers
+│   ├── session_manager.py        # Session state lifecycle
+│   ├── incident_summary.py       # Summary payload for responders
+│   ├── emergency_contacts.py     # Contact loading
+│   └── ai_explainer.py           # Optional Groq explanation
+└── tests/
+    └── test_safety_engine.py     # Automated test suite
+```
+
 ## Getting started
 
-**Prerequisites:** Python (see the repository's dependency files) and Git.
+**Prerequisites:** Python 3.10+ and Git.
 
 ```bash
-git clone <REPOSITORY_URL>
-cd <REPOSITORY_DIRECTORY>
+git clone https://github.com/maira000/first-aid-ai-response.git
+cd first-aid-ai-response
 
 # Create and activate a virtual environment
 python3 -m venv .venv
@@ -63,15 +125,39 @@ python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Open the local address that Streamlit prints in your terminal. **A development instance must not be used as a live emergency service.**
+Open the local address that Streamlit prints in your terminal (default: <http://localhost:8501>). **A development instance must not be used as a live emergency service.**
 
-### Optional: AI explanations
+## Configuration
 
-Add your Groq API key using environment variables or Streamlit secrets. **Never commit API keys or secret files to Git.** Without a key, the app runs in rules-only mode.
+Copy `.env.example` to `.env` and set the values you need. Never commit `.env` or API keys.
 
-### Internet and offline use
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `GROQ_API_KEY` | No | – | Enables AI explanations. Without it the app runs in rules-only mode |
+| `GROQ_MODEL` | No | `openai/gpt-oss-20b` | Groq chat model used for explanations |
+| `FIRST_AID_DEBUG` | No | – | Set to `1` to show developer data (e.g. the raw JSON payload on the Summary page) |
 
-The hosted app needs an internet connection. When run locally with its protocol files, the rules-only mode should work without AI. Do not assume a local install is fully offline until you have checked it for network calls and logging.
+You can also enable debug data per session with the URL parameter `?debug=1`.
+
+Streamlit secrets (`.streamlit/secrets.toml`) work for the same keys and take priority for the API key.
+
+## Using the app
+
+1. **Homepage** – read the disclaimer, then start.
+2. **Initial triage** – one critical question. Answering "Yes" escalates immediately and skips scenario screening.
+3. **Categories** – choose the emergency scenario.
+4. **Screening** – answer scenario questions. Red-flag answers raise alerts; unanswered questions block progress.
+5. **Guidance** – step-by-step instructions with a safety warning, a completion checkbox and an optional AI explanation.
+6. **Summary** – incident overview (category, red flags, confirmed steps, timestamp) that can be shared with responders.
+
+The emergency banner with dispatch numbers stays visible on every page.
+
+## Language support and RTL layout
+
+- Full English and Urdu interface (`data/translations/en.json`, `ur.json`).
+- Urdu switches the layout to right-to-left (RTL), mirrors cards and navigation, and uses the Noto Nastaliq Urdu typeface with adjusted line height.
+- Emergency numbers, timestamps and JSON stay left-to-right even inside the RTL layout.
+- The language selector is in the sidebar and keeps your place in the workflow when switched.
 
 ## Testing
 
@@ -79,11 +165,43 @@ The hosted app needs an internet connection. When run locally with its protocol 
 python -m pytest -q
 ```
 
+The suite covers triage, screening, red-flag escalation, AI-safety enforcement and session handling.
+
 Use synthetic data only; never real patient or incident data. Passing tests show the software behaves as programmed. They are **not** clinical validation or regulatory approval.
+
+Manual UI checks worth repeating after interface changes:
+
+- English and Urdu at desktop, tablet and mobile widths (no horizontal overflow; cards stack on small screens).
+- Language switch mid-flow, then reset (language must persist).
+- Sidebar collapse/expand on narrow windows.
+- Emergency contact numbers are correct `tel:` links.
+- Debug data appears only with `?debug=1` or `FIRST_AID_DEBUG=1`.
+
+## Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| Browser cannot reach `localhost:8501` | The Streamlit process stopped. Re-run `streamlit run app.py` |
+| Sidebar hidden in a narrow window | Use the `»` arrow at the top-left to open it |
+| AI explanation says "temporarily unavailable" | Missing/invalid `GROQ_API_KEY`, unknown `GROQ_MODEL`, or no internet. The app stays in rules-only mode |
+| Urdu text does not look right | The Urdu font is loaded from Google Fonts; without internet the browser uses a fallback font |
+| SQLite / cache errors on start | Delete `.streamlit` cache or run from a writable directory |
 
 ## Emergency contacts
 
 Emergency numbers differ by country, province and service. For example, 1122 is the Punjab Emergency Service number and should not be assumed to apply across all of Pakistan. Each number in the app must be checked against the service's official source before release and re-checked regularly. If a user's location is unknown, the app should direct them to their local emergency service rather than show an unverified number.
+
+Configured contacts (see `config/emergency_contacts.json`):
+
+| Service | Number | Coverage |
+|---|---|---|
+| Rescue 1122 | 1122 | Punjab, Sindh (SEHS), AJ&K & participating districts |
+| Edhi Ambulance | 115 | Major cities and regions across Pakistan |
+| Chhipa Ambulance | 1020 | Karachi and selected Sindh regions |
+
+## Contributing
+
+Contributions are welcome through pull requests on a branch. Please add tests for code changes, use synthetic data only, and never commit credentials. **Clinical content, emergency numbers and translations need a source reference and documented review by a qualified reviewer. A code review alone is not enough.** See `CONTRIBUTING.md` for details.
 
 ---
 
@@ -129,10 +247,6 @@ The app is designed to collect as little information as possible. Before any rea
 ## Regulatory status
 
 No regulatory classification has been determined. In Pakistan, DRAP's definition of a medical device can include software intended for treating or alleviating injury, so a first-aid app may be affected. A disclaimer does not decide this question. Before any public or commercial launch, obtain a written assessment from DRAP and qualified Pakistani counsel covering medical-device status, privacy and cybersecurity law, and any other applicable rules.
-
-## Contributing
-
-Contributions are welcome through pull requests on a branch. Please add tests for code changes, use synthetic data only, and never commit credentials. **Clinical content, emergency numbers and translations need a source reference and documented review by a qualified reviewer. A code review alone is not enough.** See `CONTRIBUTING.md` for details.
 
 ## Licence
 
