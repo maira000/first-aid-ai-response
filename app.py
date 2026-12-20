@@ -263,7 +263,7 @@ st.markdown(
             border-bottom: 4px solid #C59B27;
             box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
             transition: transform 0.2s ease;
-            height: 100%;
+            box-sizing: border-box;
         }}
         .contact-card:hover {{
             transform: translateY(-2px);
